@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Fortress of Embers</title>
 <style>
-:root{--bg:#07060a;--fg:#e9e2d4;--gold:#c9a45c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#07060a;--fg:#e9e2d4;--gold:#c9a45c;--bs:1;--bo:1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#07060a;--fg:#e9e2d4}}
 :root[data-theme="dark"]{--bg:#07060a;--fg:#e9e2d4}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -21,28 +21,63 @@ canvas{display:block;width:100%;height:100%}
 #bosshp{height:12px}#bosshp i{background:linear-gradient(#e0402a,#6a0c08)}
 #phint{position:fixed;top:calc(112px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;pointer-events:none;color:#d8b4ff;font-size:15px;text-shadow:0 0 8px #000;background:rgba(20,8,40,.55);border:1px solid #8a5ad0;border-radius:20px;padding:5px 14px}
 #parrow{display:inline-block;font-size:18px}
-#exit{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(58px + env(safe-area-inset-top,0px));background:rgba(0,0,0,.55);color:var(--fg);border:1px solid #6b6252;padding:6px 10px;font:12px Georgia,serif;border-radius:6px;z-index:5}
+#tools{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(58px + env(safe-area-inset-top,0px));display:flex;gap:6px;z-index:5}
+.tb{background:rgba(0,0,0,.55);color:var(--fg);border:1px solid #6b6252;padding:6px 10px;font:13px Georgia,serif;border-radius:6px;min-width:34px;cursor:pointer}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .65s}
 #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;font-size:clamp(26px,7vw,64px);letter-spacing:.14em;color:#c8b27a;text-shadow:0 0 24px #000;opacity:0;transition:opacity 1.2s;text-align:center;padding:0 12px}
 #msg small{font-size:clamp(13px,2.6vw,20px);letter-spacing:.08em;color:#b4ab98;margin-top:12px;line-height:1.5}
 #lock{position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #e24a38;transform:rotate(45deg);pointer-events:none;display:none;box-shadow:0 0 8px #e24a38}
 .dmg{position:fixed;color:#ffd7a0;font-weight:bold;text-shadow:0 0 6px #000,0 0 3px #a33;pointer-events:none;font-size:20px;transform:translate(-50%,-50%)}
-/* touch buttons: big, in a thumb arc, with an invisible extra ring so a sloppy tap still counts */
-.btn{position:fixed;border-radius:50%;border:2px solid rgba(201,164,92,.75);background:rgba(10,8,6,.5);color:var(--fg);display:flex;align-items:center;justify-content:center;font:15px Georgia,serif;touch-action:none;z-index:4;transition:transform .06s,background .06s}
-.btn::after{content:'';position:absolute;inset:-16px;border-radius:50%}
+/* touch buttons: sized by --bs, faded by --bo, mirrored by body.lefty, restyled by body.bs-* */
+.btn{position:fixed;border-radius:50%;border:2px solid rgba(201,164,92,.75);background:rgba(10,8,6,.5);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:15px Georgia,serif;line-height:1.15;touch-action:none;z-index:4;transition:transform .06s,background .06s;opacity:var(--bo);
+ width:calc(var(--s)*var(--bs));height:calc(var(--s)*var(--bs));right:calc(var(--x)*var(--bs) + env(safe-area-inset-right,0px));bottom:calc(var(--y)*var(--bs) + env(safe-area-inset-bottom,0px))}
+body.lefty .btn{right:auto;left:calc(var(--x)*var(--bs) + env(safe-area-inset-left,0px))}
+.btn::after{content:'';position:absolute;inset:-8px;border-radius:inherit}
 .btn small{font-size:11px;letter-spacing:.04em}
-.btn{flex-direction:column}
-.btn{text-align:center;line-height:1.15}
-.btn.dim{opacity:.45}
+.btn.dim{opacity:calc(var(--bo)*.5)}
 .btn.on{background:rgba(201,164,92,.38);transform:scale(.92)}
-#bA{right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(58px + env(safe-area-inset-bottom,0px));width:100px;height:100px;font-size:17px}
-#bR{right:calc(136px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:76px;height:76px}
-#bL{right:calc(44px + env(safe-area-inset-right,0px));bottom:calc(172px + env(safe-area-inset-bottom,0px));width:66px;height:66px}
-#bP{right:calc(125px + env(safe-area-inset-right,0px));bottom:calc(125px + env(safe-area-inset-bottom,0px));width:72px;height:72px;font-size:22px;border-color:rgba(255,160,60,.85)}
-#bF{right:calc(218px + env(safe-area-inset-right,0px));bottom:calc(116px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:22px;border-color:rgba(160,210,255,.85)}
-#joy{position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);display:none;pointer-events:none;width:130px;height:130px;margin:-65px 0 0 -65px}
-#joy i{position:absolute;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.35);left:38px;top:38px}
-#help{position:fixed;left:14px;bottom:14px;font-size:12px;color:#8a8272;pointer-events:none;line-height:1.5;max-width:46vw}
+#bA{--x:14px;--y:28px;--s:96px;font-size:17px}
+#bR{--x:118px;--y:18px;--s:64px}
+#bL{--x:30px;--y:134px;--s:58px}
+#bP{--x:118px;--y:90px;--s:64px;font-size:22px;border-color:rgba(255,160,60,.85)}
+#bF{--x:118px;--y:162px;--s:60px;font-size:22px;border-color:rgba(160,210,255,.85)}
+body.bs-solid .btn{background:rgba(201,164,92,.82);color:#1a1208;border-color:rgba(255,236,190,.9)}
+body.bs-solid .btn.on{background:rgba(255,226,150,.95)}
+body.bs-glass .btn{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+body.bs-glass .btn.on{background:rgba(255,255,255,.35)}
+body.bs-square .btn{border-radius:18px}
+#joy{position:fixed;left:calc(22px*var(--bs) + env(safe-area-inset-left,0px));bottom:calc(92px*var(--bs) + env(safe-area-inset-bottom,0px));width:calc(130px*var(--bs));height:calc(130px*var(--bs));border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);display:none;pointer-events:none;touch-action:none;z-index:3;transition:background .1s,border-color .1s}
+body.lefty #joy{left:auto;right:calc(22px*var(--bs) + env(safe-area-inset-right,0px))}
+body.jfloat:not(.editing) #joy:not(.on){visibility:hidden}
+#joy.on{border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.14)}
+#joy i{position:absolute;width:calc(54px*var(--bs));height:calc(54px*var(--bs));border-radius:50%;background:rgba(255,255,255,.35);left:calc(38px*var(--bs));top:calc(38px*var(--bs))}
+/* layout-edit mode: everything can be dragged */
+body.editing #bP,body.editing #bF,body.editing #joy{display:flex!important}
+body.editing #joy{pointer-events:auto}
+body.editing .btn,body.editing #joy{outline:2px dashed #7ab4ff;outline-offset:3px;cursor:grab}
+#editbar{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:15;display:none;gap:8px;align-items:center;background:rgba(10,8,6,.88);border:1px solid var(--gold);border-radius:10px;padding:8px 12px;font-size:13px;white-space:nowrap}
+body.editing #editbar{display:flex}
+/* pause / settings menu */
+#menu{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(4,3,6,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);padding:10px;box-sizing:border-box;user-select:none}
+#menu.set{justify-content:flex-end;background:rgba(4,3,6,.5)}
+#menu .panel{width:min(440px,100%);max-height:100%;overflow-y:auto;touch-action:pan-y;box-sizing:border-box;background:#130f0c;border:1px solid #6b6252;border-radius:12px;padding:18px;box-shadow:0 0 40px #000}
+#menu h2{margin:0 0 12px;text-align:center;letter-spacing:.2em;font-weight:normal;color:#c8b27a;font-size:22px}
+.lab{margin:16px 0 6px;color:var(--gold);letter-spacing:.12em;font-size:13px;text-transform:uppercase;border-bottom:1px solid #3a3228;padding-bottom:4px}
+.sub{margin:10px 0 5px;font-size:13px;color:#b4ab98}
+.note{font-size:12px;color:#8a8272;margin-top:6px;line-height:1.4}
+.mb{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;background:rgba(201,164,92,.1);color:var(--fg);border:1px solid #8a7440;border-radius:8px;font:16px Georgia,serif;cursor:pointer}
+.mb.big{background:rgba(201,164,92,.28);border-color:var(--gold)}
+.mb.armed{background:#7a1818;border-color:#e0705a}
+.two{display:flex;gap:8px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:9px 4px;background:rgba(255,255,255,.04);color:var(--fg);border:1px solid #4a4236;border-radius:7px;font:14px Georgia,serif;cursor:pointer}
+.seg button.sel{background:rgba(201,164,92,.3);border-color:var(--gold)}
+#chars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chr{border:1px solid #4a4236;border-radius:8px;padding:8px 4px;text-align:center;font-size:12px;cursor:pointer;background:rgba(255,255,255,.03)}
+.chr.sel{border-color:var(--gold);background:rgba(201,164,92,.18)}
+.sw{height:30px;border-radius:5px;margin-bottom:5px;display:flex;overflow:hidden}.sw i{flex:1}
+#menu input[type=range]{width:100%;accent-color:#c9a45c}
+#help{position:fixed;left:14px;bottom:8px;font-size:12px;color:#8a8272;pointer-events:none;line-height:1.5;max-width:46vw}
 </style></head><body>
 <div id="vig"></div>
 <div id="hud"><div class="bar" id="hp"><i style="width:100%"></i></div><div class="bar" id="st"><i style="width:100%"></i></div><div class="bar" id="mp" style="display:none"><i style="width:100%"></i></div><div id="powers"></div></div>
@@ -52,8 +87,38 @@ canvas{display:block;width:100%;height:100%}
 <div id="fade"></div>
 <div id="msg"></div><div id="lock"></div><div id="joy"><i></i></div>
 <div class="btn" id="bA">Attack</div><div class="btn" id="bR">Roll</div><div class="btn" id="bL">Lock</div><div class="btn" id="bP" style="display:none">✨<br><small>Power</small></div><div class="btn" id="bF" style="display:none">🦅<br><small>Fly</small></div>
-<button id="exit">✕ Exit</button>
-<div id="help">WASD move · Space roll · J / click attack · K power · F fly · Q lock-on · drag to turn camera</div>
+<div id="tools"><button class="tb" id="bPause" title="Pause">⏸</button><button class="tb" id="bSet" title="Settings">⚙</button><button class="tb" id="exit">✕ Exit</button></div>
+<div id="editbar"><span>Drag any button to move it</span><button class="tb" id="eReset">Reset</button><button class="tb" id="eDone">✓ Done</button></div>
+<div id="menu"><div class="panel">
+ <div id="vMain">
+  <h2>PAUSED</h2>
+  <button class="mb big" id="mResume">▶ Resume</button>
+  <button class="mb" id="mSettings">⚙ Settings</button>
+  <button class="mb" id="mRestartL">↻ Restart Level</button>
+  <button class="mb" id="mNew">⟲ New Game (back to Level 1)</button>
+ </div>
+ <div id="vSet" style="display:none">
+  <h2>SETTINGS</h2>
+  <div class="lab">Difficulty</div>
+  <div class="seg" data-key="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
+  <div class="note" id="diffnote"></div>
+  <div class="lab">Character design</div>
+  <div id="chars"></div>
+  <div class="lab">Controls</div>
+  <div class="sub">Layout</div>
+  <div class="seg" data-key="hand"><button data-v="right">Right-handed</button><button data-v="left">Left-handed</button></div>
+  <div class="sub">Button style</div>
+  <div class="seg" data-key="bstyle"><button data-v="ring">Ring</button><button data-v="solid">Solid</button><button data-v="glass">Glass</button><button data-v="square">Square</button></div>
+  <div class="sub">Joystick</div>
+  <div class="seg" data-key="jmode"><button data-v="fixed">Fixed</button><button data-v="float">Floating</button></div>
+  <div class="sub">Button size <span id="vSize"></span></div><input type="range" id="sSize" min=".7" max="1.4" step=".05">
+  <div class="sub">Button opacity</div><input type="range" id="sOp" min=".3" max="1" step=".05">
+  <button class="mb" id="mEdit">✋ Move buttons by dragging</button>
+  <button class="mb" id="mResetC">Reset controls</button>
+  <div class="two"><button class="mb" id="mBack">← Back</button><button class="mb big" id="mRes2">▶ Resume</button></div>
+ </div>
+</div></div>
+<div id="help">WASD move · Space roll · J / click attack · K power · F fly · Q lock-on · Esc pause · drag to turn camera</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="fortress.js"></script>
 </body></html>
