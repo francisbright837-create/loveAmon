@@ -112,6 +112,7 @@ const chatRoutes = require("./routes/chat");
 const callRoutes = require("./routes/calls");
 const aiRoutes = require("./routes/ai");
 const appearanceRoutes = require("./routes/appearance");
+const fortressRoutes = require("./routes/fortress");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", authMiddleware, profileRoutes);
@@ -124,6 +125,7 @@ app.use("/api/chat", authMiddleware, chatRoutes);
 app.use("/api/calls", authMiddleware, callRoutes);
 app.use("/api/ai", authMiddleware, aiRoutes);
 app.use("/api/appearance", authMiddleware, appearanceRoutes);   // saves a player's character style (boy/girl, clothes, pet ...)
+app.use("/api/fortress", authMiddleware, fortressRoutes);   // Fortress of Embers: highest levels leaderboard
 
 app.get("/health", (req, res) => {
   res.status(200).json({
