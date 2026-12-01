@@ -256,59 +256,91 @@ let level=1,wave=0,waves=3,waveWait=1.5,levelClear=false,transitioning=false,por
 /* ---------- boss kinds: the boss at the end of every level can be a demon, a knight, a wolf, a dragon or a dinosaur ---------- */
 const BOSSKINDS={
  demon:{name:null,sc:2.6,hp:1,spd:1,dmg:1,rng:3.6,aoe:5.4,ranged:true},
- knight:{name:'The Hollow Knight',sc:2.3,hp:1.15,spd:1.2,dmg:1.15,rng:3.5,aoe:4.2,ranged:false,lunge:true,col:0x20242c,em:0xff2a1a,flameCol:0xff3030},
- wolf:{name:'Fenrir, the Ash Wolf',beast:1,sc:1.6,hp:.95,spd:2.3,dmg:.95,rng:3.4,aoe:4,ranged:false,lunge:true,rad:.8,col:0x2a2a34,em:0xff3a20,flameCol:0xff5030},
- dragon:{name:'Emberwing, the Dragon',beast:1,sc:1.45,hp:1.5,spd:.85,dmg:1.05,rng:5.2,aoe:6,ranged:true,mouth:2.3,rad:1.3,wind:1,col:0x7a1810,em:0xff5a10,flameCol:0xff6a20},
- dino:{name:'Tyrant Rex, the Dinosaur',beast:1,sc:1.55,hp:1.65,spd:1.05,dmg:1.3,rng:4.6,aoe:7.2,ranged:false,rad:1.5,col:0x2e5028,em:0x40a030,flameCol:0xffd040}};
+ knight:{name:'The Black Knight',sc:2.3,hp:1.15,spd:1.2,dmg:1.15,rng:3.5,aoe:4.2,ranged:false,lunge:true,col:0x20242c,em:0xff2a1a,flameCol:0xff3030},
+ wolf:{name:'Fenrir, the Storm Wolf',beast:1,sc:1.6,hp:.95,spd:2.3,dmg:.95,rng:3.4,aoe:4,ranged:false,lunge:true,rad:.8,col:0x2a2a34,em:0xff3a20,flameCol:0xff5030},
+ dragon:{name:'Emberwing, the Black Dragon',beast:1,sc:1.45,hp:1.5,spd:.85,dmg:1.05,rng:5.2,aoe:6,ranged:true,mouth:2.3,rad:1.3,wind:1,col:0x7a1810,em:0xff5a10,flameCol:0xff6a20},
+ dino:{name:'Tyrant Rex',beast:1,sc:1.55,hp:1.65,spd:1.05,dmg:1.3,rng:4.6,aoe:7.2,ranged:false,rad:1.5,col:0x2e5028,em:0x40a030,flameCol:0xffd040}};
 let lastBoss='';
 function pickBoss(){const pool=level<=1?['demon','knight']:Object.keys(BOSSKINDS).filter(k=>k!==lastBoss);const k=pool[(Math.random()*pool.length)|0];lastBoss=k;return k}
 function bossDef(kind){const K=BOSSKINDS[kind]||BOSSKINDS.demon,B=TYPES.boss,grand=level>0&&level%5===0;      // every 5th level has an ELDER boss: bigger, tougher, worth double souls
   const D=Object.assign({},B,{kind,beast:!!K.beast,scale:K.sc*(grand?1.25:1),hp:Math.round(B.hp*K.hp*(grand?1.35:1)),spd:B.spd*K.spd,dmg:Math.round(B.dmg*K.dmg*(grand?1.15:1)),rng:K.rng,aoe:K.aoe,ranged:!!K.ranged,lunge:!!K.lunge,
     wind:K.wind||B.wind,mouth:K.mouth,rad:K.rad||0,souls:B.souls*(grand?2:1),bossName:K.name||TH.boss,grand});
   if(K.col!=null){D.col=K.col;D.em=K.em;D.flameCol=K.flameCol}return D}
+function dressKnight(R){                                   // turns the slim human rig into a heavy black-and-gold knight
+  const ST=new T.MeshStandardMaterial({color:0x15171d,roughness:.3,metalness:.85}),GD=new T.MeshStandardMaterial({color:0xc9a040,roughness:.35,metalness:.9}),tor=R.tor,add=(g,geo,m,x,y,z)=>{const q=part(geo,m,x,y,z);g.add(q);return q};
+  add(tor,new T.BoxGeometry(.66,.62,.42),ST,0,.32,0);add(tor,new T.BoxGeometry(.08,.6,.44),GD,0,.32,0);add(tor,new T.BoxGeometry(.7,.06,.44),GD,0,.05,0);add(tor,new T.CylinderGeometry(.2,.26,.14,10),ST,0,.64,0);
+  [1,-1].forEach(s=>{const pd=add(tor,new T.SphereGeometry(.2,12,8),ST,s*.4,.55,0);pd.scale.set(1.15,.8,1.25);const rm=add(tor,new T.TorusGeometry(.2,.03,6,14),GD,s*.4,.52,0);rm.rotation.x=Math.PI/2;
+    add(R[s>0?'rA':'lA'],new T.CylinderGeometry(.1,.09,.3,8),ST,0,-.17,0);add(R[s>0?'rF':'lF'],new T.CylinderGeometry(.095,.08,.3,8),ST,0,-.16,0);add(R[s>0?'rF':'lF'],new T.CylinderGeometry(.11,.11,.05,8),GD,0,-.02,0);
+    add(R[s>0?'rT':'lT'],new T.CylinderGeometry(.13,.1,.44,8),ST,0,-.24,0);add(R[s>0?'rS':'lS'],new T.CylinderGeometry(.1,.085,.44,8),ST,0,-.24,0);add(R[s>0?'rS':'lS'],new T.CylinderGeometry(.115,.115,.05,8),GD,0,0,0);
+    const ts=add(R.hips,new T.BoxGeometry(.2,.3,.06),ST,s*.17,-.2,-.15);ts.rotation.x=-.2});
+  add(R.hips,new T.BoxGeometry(.5,.07,.3),GD,0,.03,0);add(R.hips,new T.BoxGeometry(.12,.12,.04),GD,0,0,-.16);
+  const hd=R.head;[1,-1].forEach(s=>{const hn=add(hd,new T.ConeGeometry(.045,.42,6),ST,s*.12,.22,.02);hn.rotation.z=-s*.75;hn.rotation.x=-.2;add(hd,new T.BoxGeometry(.04,.3,.04),GD,s*.115,.04,-.12)});
+  add(hd,new T.BoxGeometry(.04,.22,.3),GD,0,.2,.02);add(hd,new T.BoxGeometry(.18,.16,.05),ST,0,-.04,-.14);
+  if(R.cape)R.cape.scale.set(1.5,1.3,1)}
 function makeBeast(kind){
   const R={beast:kind,legs:[],tail:[],wings:[]},root=new T.Group(),body=new T.Group();root.add(body);R.root=root;R.body=body;
-  const PL={wolf:{a:0x3a3a46,b:0x7a7a8c,eye:0xff3a20},dragon:{a:0x8a1c14,b:0xe0a050,eye:0xffe060,w:0x5a0e12},dino:{a:0x3f6a34,b:0xc2b878,eye:0xffd040}}[kind];
-  const A=new T.MeshStandardMaterial({color:PL.a,roughness:.85,emissive:PL.a,emissiveIntensity:.1}),B=plain(PL.b,.9),K=plain(0x15100e,.9),EY=new T.MeshBasicMaterial({color:PL.eye}),TT=plain(0xf0ead8,.5);
-  const bx=(g,w,h,d,m,x,y,z)=>{const q=part(new T.BoxGeometry(w,h,d),m,x,y,z);g.add(q);return q};
+  const M=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o||{}));
+  const SPH=new T.SphereGeometry(1,10,7);                    // one shared rounded shape, stretched into every body part
+  const K=plain(0x141010,.9),TT=plain(0xf0ead8,.4),CL=plain(0x2a2420,.5);
+  const ell=(g,rx,ry,rz,m,x,y,z)=>{const q=part(SPH,m,x,y,z);q.scale.set(rx,ry,rz);g.add(q);return q};
   const cn=(g,r,h,m,x,y,z,rx,rz)=>{const q=part(new T.ConeGeometry(r,h,6),m,x,y,z);q.rotation.x=rx||0;q.rotation.z=rz||0;g.add(q);return q};
-  const leg=(g,x,y,z,len,r0,r1,ph,amp)=>{const h=new T.Group();h.position.set(x,y,z);g.add(h);h.add(limb(len,r0,r1,A));const kn=new T.Group();kn.position.y=-len;h.add(kn);kn.add(limb(len*.9,r1,r1*.7,A));bx(kn,r1*2.2,.1,r1*3.4,K,0,-len*.9,-r1);R.legs.push({g:h,phase:ph,amp,kn})};
-  const chainTail=(g,x,y,z,n,w0,h0,len,m)=>{let p=g,wd=w0,ht=h0;for(let i=0;i<n;i++){const s=new T.Group();s.position.set(i?0:x,i?0:y,i?len:z);p.add(s);bx(s,wd,ht,len*1.05,m,0,0,len/2);R.tail.push(s);p=s;wd*=.78;ht*=.78}};
-  if(kind==='wolf'){
-    bx(body,.75,.62,1.5,A,0,1.0,.15);bx(body,.86,.78,.72,A,0,1.05,-.5);bx(body,.5,.2,1.3,B,0,.72,.15);
-    for(let i=0;i<5;i++)cn(body,.07,.3,K,0,1.42,-.65+i*.3,-.25);
-    const hd=new T.Group();hd.position.set(0,1.25,-1.05);body.add(hd);R.head=hd;
-    bx(hd,.5,.46,.55,A,0,0,0);bx(hd,.3,.24,.52,A,0,-.08,-.5);bx(hd,.12,.1,.08,K,0,-.02,-.78);
-    [-1,1].forEach(s=>{cn(hd,.09,.3,A,s*.18,.34,.1);bx(hd,.07,.05,.04,EY,s*.15,.08,-.28);cn(hd,.03,.12,TT,s*.1,-.22,-.62,Math.PI)});
-    const jw=new T.Group();jw.position.set(0,-.17,-.28);hd.add(jw);R.jaw=jw;bx(jw,.26,.08,.5,B,0,0,-.22);cn(jw,.03,.1,TT,.08,.07,-.45);cn(jw,.03,.1,TT,-.08,.07,-.45);
-    [[-.28,-.55,0],[.28,-.55,Math.PI],[-.28,.7,Math.PI],[.28,.7,0]].forEach(l=>leg(body,l[0],.78,l[1],.42,.1,.07,l[2],.9));
-    chainTail(body,0,1.0,.85,3,.15,.15,.32,A);R.tail.forEach(g=>{g.rotation.x=.35});
-  }else if(kind==='dragon'){
-    bx(body,1.3,1.1,2.4,A,0,1.6,.2);bx(body,1.0,.3,2.2,B,0,1.1,.2);
-    for(let i=0;i<7;i++)cn(body,.12,.42,K,0,2.28,-.9+i*.38,-.15);
-    [[2.15,-1.4,.5],[2.45,-1.82,.45],[2.7,-2.25,.4],[2.82,-2.7,.38]].forEach(n=>bx(body,n[2],n[2],.5,A,0,n[0],n[1]));
-    const hd=new T.Group();hd.position.set(0,2.85,-3.1);body.add(hd);R.head=hd;
-    bx(hd,.7,.5,.8,A,0,0,0);bx(hd,.46,.3,.7,A,0,-.08,-.62);
-    [-1,1].forEach(s=>{cn(hd,.07,.5,K,s*.25,.34,.25,.6,-s*.2);bx(hd,.1,.07,.05,EY,s*.28,.1,-.36);cn(hd,.04,.14,TT,s*.14,-.24,-.9,Math.PI)});
-    const jw=new T.Group();jw.position.set(0,-.2,-.35);hd.add(jw);R.jaw=jw;bx(jw,.4,.12,.7,B,0,0,-.3);
-    const gl=new T.Sprite(softMat.clone());gl.material.color.setHex(0xff7a20);gl.position.set(0,-.1,-1.0);gl.scale.set(.01,.01,1);hd.add(gl);R.glow=gl;
-    [1,-1].forEach(s=>{const w=new T.Group();w.position.set(s*.65,2.1,-.1);body.add(w);w.userData.s=s;bx(w,1.9,.1,.12,K,s*.95,0,0);
-      const sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(s*2.5,.2);sh.lineTo(s*2.1,-1.0);sh.lineTo(s*1.3,-.7);sh.lineTo(s*.7,-1.3);sh.lineTo(0,-.9);
-      const m=new T.Mesh(new T.ShapeGeometry(sh),new T.MeshStandardMaterial({color:PL.w,roughness:.9,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.castShadow=true;w.add(m);R.wings.push(w)});
-    [[-.6,-.4],[.6,-.4],[-.6,1.0],[.6,1.0]].forEach((l,i)=>leg(body,l[0],1.0,l[1],.5,.2,.12,i%3===0?0:Math.PI,.7));
-    chainTail(body,0,1.5,1.4,6,.7,.7,.6,A);
-  }else{
-    const tor=new T.Group();tor.position.set(0,2.0,0);body.add(tor);R.torso=tor;
-    bx(tor,1.1,1.2,1.9,A,0,0,.1);bx(tor,.8,.3,1.7,B,0,-.5,.1);bx(tor,.7,.7,.7,A,0,.35,-1.1);
-    for(let i=0;i<6;i++)cn(tor,.1,.28,K,0,.7,-.7+i*.3,-.15);
-    const hd=new T.Group();hd.position.set(0,.6,-1.55);tor.add(hd);R.head=hd;
-    bx(hd,1.0,.75,1.1,A,0,0,0);bx(hd,.82,.48,.9,A,0,-.12,-.95);bx(hd,1.05,.12,.4,K,0,.38,-.25);
-    [-1,1].forEach(s=>{bx(hd,.1,.08,.05,EY,s*.38,.2,-.55);for(let k=0;k<4;k++)cn(hd,.05,.2,TT,s*.3,-.4,-.5-k*.28,Math.PI)});
-    const jw=new T.Group();jw.position.set(0,-.34,-.35);hd.add(jw);R.jaw=jw;bx(jw,.7,.18,1.2,B,0,0,-.5);
-    [-1,1].forEach(s=>{const ar=new T.Group();ar.position.set(s*.5,-.1,-1.0);tor.add(ar);ar.add(limb(.4,.07,.05,A));bx(ar,.06,.05,.12,K,0,-.4,-.05)});
-    [-1,1].forEach((s,i)=>leg(body,s*.62,1.9,.25,.95,.3,.2,i?Math.PI:0,.55));
-    chainTail(tor,0,0,.95,5,.8,.7,.8,A);R.tail.forEach(g=>{g.rotation.x=-.08});
+  const cd=(g,r,h,m,p,dir)=>{const d=new T.Vector3(dir[0],dir[1],dir[2]).normalize(),q=part(new T.ConeGeometry(r,h,6),m,p[0]+d.x*h/2,p[1]+d.y*h/2,p[2]+d.z*h/2);q.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d);g.add(q);return q};
+  const bone=(g,a,b,r0,r1,m)=>{const A=new T.Vector3(a[0],a[1],a[2]),B=new T.Vector3(b[0],b[1],b[2]),d=B.clone().sub(A),len=d.length(),q=part(new T.CylinderGeometry(r1,r0,len,6),m,0,0,0);q.position.copy(A.clone().add(B).multiplyScalar(.5));q.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(q);return q};
+  const tri=(g,a,b,c,m)=>{const geo=new T.BufferGeometry().setFromPoints([new T.Vector3(a[0],a[1],a[2]),new T.Vector3(b[0],b[1],b[2]),new T.Vector3(c[0],c[1],c[2])]);geo.computeVertexNormals();const q=new T.Mesh(geo,m);q.castShadow=true;g.add(q);return q};
+  const leg=(g,x,y,z,len,r0,r1,ph,amp,A,o)=>{o=o||{};const h=new T.Group();h.position.set(x,y,z);g.add(h);
+    if(o.thigh)ell(h,o.thigh[0],o.thigh[1],o.thigh[2],A,0,-o.thigh[1]*.45,0);
+    h.add(limb(len,r0,r1,A));const kn=new T.Group();kn.position.y=-len;h.add(kn);kn.add(limb(len*.9,r1,r1*.65,A));
+    const fl=o.foot||[r1*1.7,r1*.7,r1*3];ell(kn,fl[0],fl[1],fl[2],K,0,-len*.9,-fl[2]*.35);
+    for(let i=-1;i<=1;i++)cn(kn,.05*(o.claw||1),.22*(o.claw||1),CL,i*fl[0]*.6,-len*.9,-fl[2]*1.25,-Math.PI/2);
+    R.legs.push({g:h,phase:ph,amp,kn})};
+  const chainTail=(g,x,y,z,n,r0,len,m,shrink,spk)=>{let p=g,r=r0;for(let i=0;i<n;i++){const s=new T.Group();s.position.set(i?0:x,i?0:y,i?len:z);p.add(s);ell(s,r,r*.9,len*.62,m,0,0,len*.4);if(spk)cn(s,r*.32,r*.9,spk,0,r*.95,len*.3,-.25);R.tail.push(s);p=s;r*=shrink}return p};
+  if(kind==='wolf'){            // silver storm wolf: lean hunter, thick white ruff, electric-blue eyes and spine spikes, long fangs
+    const FUR=M(0x8d95a6),DK=M(0x3a4052),WH=M(0xdde5f0),BL=M(0x2a9cff,{emissive:0x2a9cff,emissiveIntensity:.9}),EY=new T.MeshBasicMaterial({color:0x6adfff});
+    ell(body,.5,.52,1.15,FUR,0,1.32,.15);ell(body,.44,.32,1.0,DK,0,1.52,.12);ell(body,.6,.66,.6,FUR,0,1.38,-.7);ell(body,.44,.3,.95,WH,0,1.02,.1);
+    for(let i=0;i<16;i++){const a=i/16*Math.PI*2;cd(body,.12,.55,i%2?WH:FUR,[Math.cos(a)*.5,1.55+Math.sin(a)*.5,-1.0],[Math.cos(a)*.7,Math.sin(a)*.7,-.35])}
+    for(let i=0;i<8;i++)cd(body,.07,.34,BL,[0,1.68,-.7+i*.26],[0,1,-.3]);
+    ell(body,.38,.42,.6,FUR,0,1.64,-1.1);
+    const hd=new T.Group();hd.position.set(0,1.8,-1.55);body.add(hd);R.head=hd;
+    ell(hd,.34,.31,.42,FUR,0,0,0);ell(hd,.2,.16,.46,FUR,0,-.07,-.55);ell(hd,.08,.07,.06,K,0,.0,-.98);ell(hd,.24,.08,.12,DK,0,.17,-.25);
+    [-1,1].forEach(s=>{cd(hd,.11,.42,FUR,[s*.2,.24,.1],[s*.15,1,.1]);cd(hd,.05,.2,BL,[s*.23,.6,.12],[s*.15,1,.1]);const e=part(new T.BoxGeometry(.1,.055,.04),EY,s*.16,.1,-.36);e.rotation.z=s*.35;hd.add(e);cd(hd,.032,.2,TT,[s*.1,-.2,-.8],[0,-1,0]);cd(hd,.028,.15,TT,[s*.14,-.2,-.62],[0,-1,0])});
+    const jw=new T.Group();jw.position.set(0,-.15,-.25);hd.add(jw);R.jaw=jw;ell(jw,.15,.055,.38,WH,0,0,-.26);[-1,1].forEach(s=>cd(jw,.028,.16,TT,[s*.08,.04,-.56],[0,1,0]));
+    [[-.32,-.72,0],[.32,-.72,Math.PI],[-.34,.8,Math.PI],[.34,.8,0]].forEach((l,i)=>leg(body,l[0],1.22,l[1],.58,.15,.1,l[2],.9,FUR,{thigh:i>1?[.28,.44,.34]:null,foot:[.15,.08,.26],claw:.9}));
+    chainTail(body,0,1.4,1.2,6,.24,.36,FUR,.87,BL);R.tail.forEach(g=>{g.rotation.x=.32});R.headBase=.04;
+  }else if(kind==='dragon'){    // black dragon: charcoal scales, glowing red spikes and wing bones, huge swept-back horns, bat wings
+    const SC=M(0x22232b,{roughness:.55,metalness:.15}),BE=M(0x7a3d2a),RD=M(0xff2a1a,{emissive:0xff2a1a,emissiveIntensity:.9}),HN=M(0x121216),MB=M(0x3a0c12,{side:T.DoubleSide,emissive:0x2a0508,emissiveIntensity:.5}),EY=new T.MeshBasicMaterial({color:0xff4020});
+    ell(body,1.0,.85,1.7,SC,0,1.85,.2);ell(body,.95,.95,.9,SC,0,1.9,-.75);ell(body,.78,.5,1.55,BE,0,1.45,.2);
+    for(let i=0;i<10;i++){const z=-1.3+i*.3;cn(body,.12-i*.006,.5-i*.025,RD,0,2.72-i*.015,z,-.15)}
+    [[0,2.3,-1.3,.52],[0,2.62,-1.75,.46],[0,3.0,-2.1,.42],[0,3.4,-2.35,.38],[0,3.75,-2.55,.35],[0,4.0,-2.9,.32]].forEach(n=>ell(body,n[3],n[3],n[3]*1.2,SC,n[0],n[1],n[2]));
+    for(let i=0;i<5;i++)cn(body,.08,.3,RD,0,2.85+i*.3,-1.75-i*.25,-.5);
+    const hd=new T.Group();hd.position.set(0,4.05,-3.25);body.add(hd);R.head=hd;
+    ell(hd,.4,.34,.55,SC,0,0,0);ell(hd,.24,.19,.6,SC,0,-.1,-.7);ell(hd,.3,.1,.2,HN,0,.24,-.3);ell(hd,.05,.04,.04,K,.1,-.02,-1.22);ell(hd,.05,.04,.04,K,-.1,-.02,-1.22);
+    [-1,1].forEach(s=>{bone(hd,[s*.22,.26,.2],[s*.78,.72,1.25],.1,.012,HN);bone(hd,[s*.3,.12,.2],[s*.7,-.1,.9],.07,.012,HN);cn(hd,.05,.3,RD,s*.4,.0,.25,-1.1,-s*.9);
+      const e=part(new T.BoxGeometry(.1,.06,.05),EY,s*.24,.12,-.36);e.rotation.z=s*.3;hd.add(e);for(let k=0;k<5;k++)cn(hd,.03,.15,TT,s*.12,-.2,-.5-k*.14,Math.PI)});
+    const jw=new T.Group();jw.position.set(0,-.2,-.32);hd.add(jw);R.jaw=jw;ell(jw,.2,.08,.64,SC,0,0,-.3);for(let k=0;k<5;k++)[-1,1].forEach(s=>cn(jw,.03,.14,TT,s*.12,.09,-.15-k*.14));
+    const gl=new T.Sprite(softMat.clone());gl.material.color.setHex(0xff7a20);gl.position.set(0,-.1,-1.2);gl.scale.set(.01,.01,1);hd.add(gl);R.glow=gl;
+    [1,-1].forEach(s=>{const w=new T.Group();w.position.set(s*.85,2.55,-.4);body.add(w);w.userData.s=s;const k=.72;
+      const P=(x,y,z)=>[s*x*k,y*k,z*k],sh=P(0,0,0),el=P(1.5,1.2,.2),wr=P(3.0,.7,0),tips=[P(5.0,1.7,-1.0),P(5.8,.4,.2),P(5.0,-1.0,1.6),P(3.6,-1.7,2.5)],bd=P(.15,-.9,2.4);
+      bone(w,sh,el,.14,.1,SC);bone(w,el,wr,.1,.07,SC);tips.forEach(t=>bone(w,wr,t,.07,.015,RD));
+      tri(w,wr,tips[0],tips[1],MB);tri(w,wr,tips[1],tips[2],MB);tri(w,wr,tips[2],tips[3],MB);tri(w,wr,tips[3],bd,MB);tri(w,el,wr,bd,MB);tri(w,sh,el,bd,MB);
+      cn(w,.07,.28,RD,wr[0],wr[1]+.08,wr[2],0,-s*.5);R.wings.push(w)});
+    [[-.75,-.55,.55],[.75,-.55,.55],[-.85,1.0,1.0],[.85,1.0,1.0]].forEach((l,i)=>leg(body,l[0],1.55,l[1],.62,l[2]*.38,.17,i%3===0?0:Math.PI,.7,SC,{thigh:i>1?[.5,.7,.55]:[.32,.5,.34],foot:[.26,.12,.42],claw:1.5}));
+    chainTail(body,0,1.7,1.65,9,.52,.56,SC,.86,RD);R.tail.forEach((g,i)=>{g.rotation.x=.05});
+    const sp=new T.Group();sp.position.set(0,0,.5);R.tail[R.tail.length-1].add(sp);tri(sp,[0,.5,0],[0,-.5,0],[0,0,1.0],RD);tri(sp,[.45,0,0],[-.45,0,0],[0,0,1.0],RD);R.headBase=.18;
+  }else{                        // tyrant rex: olive-green back, orange belly, huge head full of teeth, thick legs, tiny arms
+    const BK=M(0x5b8a2e),MD=M(0x7aa23a),BE=M(0xd8903c),DK=M(0x2e4a1e),EY=new T.MeshBasicMaterial({color:0xffd040});
+    const tor=new T.Group();tor.position.set(0,2.05,0);body.add(tor);R.torso=tor;
+    ell(tor,.95,.85,1.5,BK,0,0,.1);ell(tor,.8,.45,1.3,BE,0,-.5,.05);ell(tor,.62,.68,.7,BK,0,.35,-1.1);
+    for(let i=0;i<7;i++){const q=ell(tor,.5-.03*i,.1,.14,DK,0,.78-i*.018,-.8+i*.35);q.rotation.z=0}
+    for(let i=0;i<8;i++)cn(tor,.07,.2,DK,0,.85-i*.02,-1.0+i*.3,-.1);
+    ell(tor,.72,.8,.8,BK,0,.4,-1.25);const hd=new T.Group();hd.position.set(0,.7,-1.85);hd.scale.setScalar(1.35);tor.add(hd);R.head=hd;
+    ell(hd,.58,.5,.78,BK,0,0,0);ell(hd,.46,.3,.7,MD,0,-.1,-.82);ell(hd,.5,.12,.3,DK,0,.34,-.35);ell(hd,.06,.05,.05,K,.18,.05,-1.5);ell(hd,.06,.05,.05,K,-.18,.05,-1.5);
+    [-1,1].forEach(s=>{const e=part(new T.BoxGeometry(.12,.08,.05),EY,s*.42,.2,-.45);hd.add(e);cn(hd,.07,.22,DK,s*.4,.38,-.2,0,-s*.2);for(let k=0;k<6;k++)cn(hd,.05,.2+(k===2?.08:0),TT,s*.32,-.28,-.35-k*.2,Math.PI)});
+    const jw=new T.Group();jw.position.set(0,-.3,-.35);hd.add(jw);R.jaw=jw;ell(jw,.38,.14,.85,BE,0,0,-.45);for(let k=0;k<6;k++)[-1,1].forEach(s=>cn(jw,.04,.17,TT,s*.28,.12,-.2-k*.2));
+    [-1,1].forEach(s=>{const ar=new T.Group();ar.position.set(s*.62,-.15,-1.0);tor.add(ar);ar.add(limb(.45,.09,.06,BK));for(let i=-1;i<=1;i+=2)cn(ar,.025,.16,CL,i*.03,-.5,-.04,-.6);ar.rotation.x=-.5});
+    [-1,1].forEach((s,i)=>leg(body,s*.75,1.9,.3,.95,.3,.2,i?Math.PI:0,.55,BK,{thigh:[.55,.8,.55],foot:[.3,.12,.5],claw:1.6}));
+    chainTail(tor,0,0,1.0,7,.6,.7,BK,.84,DK);R.tail.forEach(g=>{g.rotation.x=-.06});R.headBase=0;
   }
+  root.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingSphere();if(o.geometry.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<.28)o.castShadow=false}});   // tiny parts (teeth, claws, spikes) skip shadows: faster on phones
   scene.add(root);return R}
 function poseBeast(R,S,dt,t){
   const sp=S.sp,gait=sp>.04,k=Math.min(1,dt*10);S.ph+=dt*(3+sp*6)*(gait?1:0);const ph=S.ph;
@@ -318,7 +350,7 @@ function poseBeast(R,S,dt,t){
   if(S.at){const a=S.at,u=a.t/a.dur,w=u<.35?0:u<.62?1:Math.max(0,1-(u-.62)/.38);lunge=-.9*w;headX=-.55*w;tilt=-.12*w;jaw=u<.4?.9*(u/.4):Math.max(0,.9*(1-(u-.4)/.3));wing+=.5*w}   // lunges and bites
   if(S.hit>0){tilt+=.15;lunge+=.25}
   R.body.rotation.x+=(tilt-R.body.rotation.x)*k;R.body.position.z+=(lunge-R.body.position.z)*Math.min(1,dt*30);
-  if(R.head)R.head.rotation.x+=(headX-R.head.rotation.x)*k;if(R.jaw)R.jaw.rotation.x=-jaw;
+  if(R.head)R.head.rotation.x+=((headX+(R.headBase||0))-R.head.rotation.x)*k;if(R.jaw)R.jaw.rotation.x=-jaw;
   R.tail.forEach((g,i)=>{g.rotation.y=Math.sin(t*2.2-i*.7)*(.14+sp*.14)});
   R.wings.forEach(w=>{w.rotation.z=w.userData.s*(wing+Math.sin(t*(sp>.2||S.prep?8:3))*(.3+.2*S.prep))});
   if(R.glow){const g=Math.max(S.prep||0,S.at&&S.at.t<.45?.8:0);R.glow.scale.setScalar(.01+g*1.6)}              // the dragon's mouth glows before it breathes fire
@@ -328,7 +360,7 @@ function spawn(type,at,kind){
   const isBoss=type==='boss',D=isBoss?bossDef(kind||'demon'):TYPES[type],lm=1+(level-1)*(isBoss?.3:.22),dmm=1+(level-1)*.12,dd=df();
   const dark=plain(D.col,.9),hot=new T.MeshStandardMaterial({color:D.col,emissive:D.em,emissiveIntensity:.55,roughness:.8});
   const sc=D.scale*(isBoss?1:rand(.95,1.1));let rig;
-  if(isBoss&&D.kind==='knight')rig=makeRig({armor:plain(0x22262e,.3,.85),trim:plain(0xa83228,.4,.7),skin:plain(0x3a3a44,.6),sword:true,cape:true,capeCol:0x4a0a0a,plume:0xc02a2a,shield:0x30343c,swordS:1.7,eye:0xff3020,scale:sc});
+  if(isBoss&&D.kind==='knight'){rig=makeRig({armor:plain(0x22262e,.3,.85),trim:plain(0xa83228,.4,.7),skin:plain(0x3a3a44,.6),sword:true,cape:true,capeCol:0x4a0a0a,plume:0xc02a2a,shield:0x30343c,swordS:1.7,eye:0xff3020,scale:sc});dressKnight(rig)}
   else if(isBoss&&D.beast){rig=makeBeast(D.kind);rig.root.scale.setScalar(sc)}
   else rig=makeRig({armor:hot,trim:dark,skin:hot,demon:true,flames:true,flameCol:D.flameCol,eye:D.eye,horn:D.horn,scale:sc});
   const pos=at?at.clone():new T.Vector3(rand(-28,28),0,rand(-18,2));pushOut(pos,.5);
