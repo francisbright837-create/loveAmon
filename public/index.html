@@ -655,13 +655,46 @@
         </div>
       </div>
 
-      <div style="display:flex; align-items:center; gap:6px; padding:10px; padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); box-sizing:border-box; background:rgba(0,0,0,0.3); position:relative; z-index:3; margin-top:auto;">
-        <button onclick="sendWorldEmote('heart')" style="width:auto; padding:8px 12px; margin:0;">❤️</button>
-        <button onclick="sendWorldEmote('wave')" style="width:auto; padding:8px 12px; margin:0;">👋</button>
-        <button onclick="sendWorldEmote('dance')" style="width:auto; padding:8px 12px; margin:0;">💃</button>
-        <input id="world-chat-input" type="text" maxlength="80" placeholder="Say something..." autocomplete="off" onkeydown="if(event.key==='Enter') sendWorldChat()" style="flex:1; min-width:0; max-width:none; margin:0;">
-        <button onclick="sendWorldChat()" style="width:auto; padding:10px 16px; margin:0;">Send</button>
+      <style>
+        #world-bar{display:flex;align-items:center;gap:6px;padding:6px 8px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));box-sizing:border-box;background:rgba(0,0,0,0.3);position:relative;z-index:3;margin-top:auto}
+        #world-bar button{width:auto;margin:0;padding:6px 12px;font-size:15px}
+        #world-bar input{flex:1;min-width:0;max-width:none;margin:0;padding:8px 12px;font-size:16px}
+        #world-emote-menu{display:none;position:absolute;left:8px;bottom:100%;margin-bottom:6px;gap:6px;padding:6px;background:rgba(0,0,0,0.55);border-radius:14px}
+        #world-emote-menu.open{display:flex}
+        #world-chat-toggle{display:none;position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;width:46px;height:46px;margin:0;padding:0;border-radius:50%;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,0.35)}
+      </style>
+      <div id="world-bar">
+        <div id="world-emote-menu">
+          <button onclick="sendWorldEmote('heart'); toggleWorldEmotes()">❤️</button>
+          <button onclick="sendWorldEmote('wave'); toggleWorldEmotes()">👋</button>
+          <button onclick="sendWorldEmote('dance'); toggleWorldEmotes()">💃</button>
+        </div>
+        <button id="world-emote-btn" onclick="toggleWorldEmotes()" aria-label="Emotes">😊</button>
+        <input id="world-chat-input" type="text" maxlength="80" placeholder="Say something..." autocomplete="off" onkeydown="if(event.key==='Enter') sendWorldChat()">
+        <button onclick="sendWorldChat()">Send</button>
       </div>
+      <button id="world-chat-toggle" onclick="showWorldBar(true)" aria-label="Show chat">💬</button>
+      <script>
+        function toggleWorldEmotes(){ document.getElementById('world-emote-menu').classList.toggle('open'); }
+        function showWorldBar(show){
+          document.getElementById('world-bar').style.display = show ? 'flex' : 'none';
+          document.getElementById('world-chat-toggle').style.display = show ? 'none' : 'block';
+          document.getElementById('world-emote-menu').classList.remove('open');
+          if (show) { var i = document.getElementById('world-chat-input'); if (i) i.focus(); }
+        }
+        // touching the game hides the message bar (the game still gets the touch)
+        document.getElementById('world-stage').addEventListener('pointerdown', function(){
+          var i = document.getElementById('world-chat-input'); if (i) i.blur();
+          showWorldBar(false);
+        }, { passive: true });
+        // every time the World is opened again, start with the bar visible
+        new MutationObserver(function(){
+          var w = document.getElementById('world-screen');
+          if (w.style.display !== 'none') return;
+          document.getElementById('world-bar').style.display = 'flex';
+          document.getElementById('world-chat-toggle').style.display = 'none';
+        }).observe(document.getElementById('world-screen'), { attributes: true, attributeFilter: ['style'] });
+      </script>
     </div>
 
     
