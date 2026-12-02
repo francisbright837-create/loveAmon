@@ -676,7 +676,10 @@
     <!-- Messages List Screen -->
     <div id="messages-screen" style="display:none; padding:0 15px;">
       <h2>Your Conversations 💬</h2>
-      <button onclick="openCreateGroup()" style="max-width:300px;">➕ New group</button>
+      <div style="display:flex;gap:10px;justify-content:center;max-width:420px;margin:0 auto;">
+        <button onclick="openCreateGroup()" style="flex:1;margin:12px 0;">➕ New group</button>
+        <button onclick="openUploadVideo()" style="flex:1;margin:12px 0;">🦅 Upload</button>
+      </div>
       <div id="groups-list"></div>
       <div id="conversations-list"></div>
     </div>
@@ -867,14 +870,8 @@
       <button id="nav-matches" onclick="showTab('matching')">
         <span class="nav-icon">👥</span> Matches
       </button>
-      <button id="nav-ai" onclick="showTab('ai')">
-        <span class="nav-icon">✨</span> AI
-      </button>
       <button id="nav-world" onclick="openWorld()">
         <span class="nav-icon">🌍</span> World
-      </button>
-      <button class="plus-btn" onclick="openUploadVideo()">
-        <span class="nav-icon">+</span> Upload
       </button>
       <button id="nav-messages" onclick="showTab('messages')">
         <span class="nav-icon">💬</span> Messages
