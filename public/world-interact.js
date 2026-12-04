@@ -181,7 +181,8 @@
       const lbl = String(b.label || ''); let room;
       if (/caf[eé]|coffee/i.test(lbl)) room = 'cafe'; else if (/mall|shop|store|market/i.test(lbl)) room = 'mall'; else if (/cinema|movie|theat/i.test(lbl)) room = 'cinema';
       else { const m = lbl.match(/(\d+)/); room = 'home' + (m ? m[1] : 50 + i); }   // unlabeled buildings get their own home too
-      return { room, label: lbl || ('Home ' + (i + 1)), sign: b.sign || '🏠', x: b.x + b.w / 2, y: b.y + b.h + 22, r: 75 };
+      const hm = lbl.match(/^Home (\d+)$/);   // every "Home N" can be bought
+      return { room, label: lbl || ('Home ' + (i + 1)), sign: b.sign || '🏠', house: hm ? +hm[1] : 0, x: b.x + b.w / 2, y: b.y + b.h + 22, r: 75 };
     });
     townSeats = (typeof WORLD_DECOR !== 'undefined' ? WORLD_DECOR : []).filter(d => d.e === '🪑').map(d => ({ x: d.x, y: d.y, h: 0, sy: .47 }));
     inited = true;
@@ -315,6 +316,24 @@
   const priceOf = (slot, opt) => (PRICE[slot] && PRICE[slot][opt]) || 0;
   const owned = (slot, opt) => !priceOf(slot, opt) || !Wallet.load() || !!Wallet.s.own[slot + ':' + opt];
   const hasTicket = () => !!(Wallet.load() && Wallet.s.ticket === new Date().toISOString().slice(0, 10));
+  // ---- houses: who owns what is kept on the server (see server/routes/houses.js) ----
+  const Houses = (() => {
+    let map = {}, loaded = 0;
+    const price = n => n <= 6 ? 100 : 150, auth = () => ({ Authorization: 'Bearer ' + token });
+    async function load() { try { const r = await fetch(API_URL + '/houses', { headers: auth() }); if (!r.ok) return; map = {}; (await r.json()).forEach(h => { map[h.key] = { id: h.owner && h.owner._id, name: h.owner && h.owner.name }; }); loaded = Date.now(); } catch (e) { /* server route not installed yet */ } }
+    const info = n => { const o = map[n]; return { price: price(n), owned: !!(o && o.id), mine: !!(o && o.id === myId()), name: o && o.name }; };
+    async function buy(n) {
+      if (!Wallet.load()) return; const p = price(n);
+      if (!Wallet.spend(p)) { toast('Not enough coins 🪙 You need ' + p); return; }
+      try {
+        const r = await fetch(API_URL + '/houses/' + n + '/buy', { method: 'POST', headers: auth() }), d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.message || 'Could not buy it');
+        map[n] = { id: myId(), name: 'you' }; toast('🎉 Home ' + n + ' is yours!');
+      } catch (e) { Wallet.add(p); toast('❌ ' + e.message + ' (coins returned)'); load(); }
+    }
+    setInterval(() => { const ws = $('world-screen'); if (ws && ws.style.display !== 'none') load(); }, 15000);
+    return { load, info, buy, stale: () => Date.now() - loaded > 15000 };
+  })();
   window.W3Shop = { owned, price: priceOf, get coins() { return Wallet.coins; }, addCoins: n => Wallet.add(n) };   // world-look.js uses this to lock items you have not bought
 
   function grandfather() {   // things you already wear stay yours
@@ -426,6 +445,13 @@
     const seated = mySeatedInTown();
     if (seated) { const f = fwd(seated.h); return setPrompt('stand', '🧍 Stand up', () => { worldTarget = { x: seated.x + f.x * 50, y: seated.y + f.y * 50 }; }); }
     const door = doors.find(d => Math.hypot(d.x - u.x, d.y - u.y) < d.r);
+    if (door && door.house) {
+      if (Houses.stale()) Houses.load();
+      const h = Houses.info(door.house);
+      if (!h.owned) return setPrompt('buy' + door.house, '🏠 Buy ' + door.label + ' · 🪙' + h.price, () => Houses.buy(door.house));
+      if (h.mine) return setPrompt('mine' + door.house, '🔑 Enter your ' + door.label, () => enterRoom(door));
+      return setPrompt('sold' + door.house + h.name, '🔒 ' + door.label + ' belongs to ' + (h.name || 'someone'), () => toast('🔒 This house is owned by ' + (h.name || 'another player')));
+    }
     if (door) return setPrompt('door' + door.room + door.label, door.sign + ' Enter ' + door.label, () => enterRoom(door));
     const carFn = carEnterFn();
     if (carFn && typeof WORLD_PARKED_CARS !== 'undefined') {

@@ -70,7 +70,7 @@
   }
   /* ---------- future-city skin: curved tapering towers, glass band, garden terraces, glass crown ----------
      Change the colours here. Doors, door mats and labels stay exactly where they were, so "Enter" still works. */
-  const SKIN = { shafts: [0xf4b3b8, 0xf7cfa8, 0xe3b8e0, 0xb7e2cf, 0xf6e0b4, 0xb9d3f2], glass: 0x4fb8cf, glow: 0x3fa8c4, garden: 0x38b055, bush: 0x2a9a47, crown: 0x8fdcea };
+  const SKIN = { shafts: [0xd9cdb5, 0xa7b0ba, 0x7f93a8, 0xcfc3a8, 0x8e9aa6, 0xbfae8c], glass: 0x5a86b4, glow: 0x3a6a9a, garden: 0x5f7f5a, bush: 0x4a6b48, crown: 0x9fb6c9 };   // downtown colours: cream stone, steel grey, blue glass
   const towers = [];
   const towerR = t => 1 - .32 * t + .05 * Math.sin(t * 9);                                           // the curve of the tower
   const towerLathe = (t0, t1, grow) => { const p = []; for (let i = 0; i <= 18; i++) { const t = t0 + (t1 - t0) * i / 18; p.push(new T.Vector2(towerR(t) + grow, t)); } return new T.LatheGeometry(p, 30); };
@@ -78,7 +78,7 @@
   function building(b) {
     const fw = b.w / S, fd = (b.h + b.roofH) / S, cx = (b.x + b.w / 2) / S, cz = (b.y - b.roofH + (b.h + b.roofH) / 2) / S;
     const rx = fw / 2 * .92, rz = fd / 2 * .92, tall = /mall|cinema|theat|market|store|shop/i.test(b.label || '');
-    const H = tall ? 7 + fw * 1.3 : 3.2 + fw * .8, g = new T.Group(); scene.add(g);
+    const H = tall ? 12 + fw * 1.6 : 5 + fw * 1.2, g = new T.Group(); scene.add(g);
     const mk = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .35, metalness: .12 }, o || {}));   // own materials: each tower can fade on its own
     const mShaft = mk(SKIN.shafts[Math.abs((b.x * 7 + b.y * 3) | 0) % SKIN.shafts.length]), mBand = mk(SKIN.glass, { roughness: .12, metalness: .3, emissive: SKIN.glow, emissiveIntensity: .12, transparent: true, opacity: .85 }),
       mGarden = mk(SKIN.garden, { roughness: .9, metalness: 0 }), mBush = mk(SKIN.bush, { roughness: .9, metalness: 0 }), mCrown = mk(SKIN.crown, { transparent: true, opacity: .9 });
@@ -265,23 +265,29 @@
     stage.insertBefore(c3, c2); c2.style.cssText += ';position:absolute;left:0;top:0;z-index:1';
     R = new T.WebGLRenderer({ canvas: c3, antialias: true }); R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .95;
-    scene = new T.Scene(); scene.background = new T.Color(0xa9dcf5); scene.fog = new T.Fog(0xcfe9f7, 50, 125);
+    scene = new T.Scene(); scene.background = new T.Color(0x0a2a66); scene.fog = new T.Fog(0x0a2a66, 60, 150);
     cam = new T.PerspectiveCamera(52, 1, .1, 200);
     scene.add(new T.HemisphereLight(0xeef7ff, 0x7f9f72, .64));
     sun = new T.DirectionalLight(0xfff1d0, .85); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -30; sc.right = sc.top = 30; sc.near = 1; sc.far = 120; scene.add(sun, sun.target);
 
-    const base = new T.Mesh(new T.PlaneGeometry(WORLD_W / S + 40, WORLD_H / S + 40), M(0x7fcf86)); base.rotation.x = -Math.PI / 2; base.position.set(WORLD_W / S / 2, -.01, WORLD_H / S / 2); base.receiveShadow = true; scene.add(base);
-    flat(0, 0, WORLD_W, WORLD_H, 0x7fcf86, 0); flat(60, 60, 980, 620, 0x86d68a, .01); flat(1340, 60, 1000, 620, 0xefdcb8, .01); flat(1340, 960, 1000, 580, 0x8cd88c, .01);
+    const base = new T.Mesh(new T.PlaneGeometry(WORLD_W / S + 40, WORLD_H / S + 40), M(0x0a2a66)); base.rotation.x = -Math.PI / 2; base.position.set(WORLD_W / S / 2, -.01, WORLD_H / S / 2); base.receiveShadow = true; scene.add(base);
+    // the round island: green land, a sandy beach edge and a ring of shallow water, then dark blue sea
+    const CR = WORLD_R / S, CX = WORLD_CX / S, CZ = WORLD_CY / S, disc = (r0, r1, c, y) => { const m = new T.Mesh(r0 ? new T.RingGeometry(r0, r1, 120) : new T.CircleGeometry(r1, 120), M(c)); m.rotation.x = -Math.PI / 2; m.position.set(CX, y, CZ); m.receiveShadow = true; scene.add(m); };
+    disc(0, CR, 0x7fcf86, 0); disc(CR - 1.6, CR, 0xf3e6bd, .006); disc(CR, CR + 2, 0x1c4fa0, .004); disc(CR + 2, CR + 4.5, 0x12388a, .003);
+    flat(WORLD_OX + 1140, WORLD_CY - WORLD_R + 120, 120, WORLD_R * 2 - 240, 0x5f6575, .03); flat(WORLD_OX + 300, WORLD_OY - 300, 2900, 110, 0x5f6575, .03);   // roads into the Villa district
+    const _scene = scene, tg = new T.Group(); scene = tg;   // the old town's ground is drawn for its old corner; shift it to the middle of the island
+    flat(60, 60, 980, 620, 0x86d68a, .01); flat(1340, 60, 1000, 620, 0xefdcb8, .01); flat(1340, 960, 1000, 580, 0x8cd88c, .01);
     flat(60, 960, 980, 385, 0xf5dfa6, .01); flat(1040, 680, 320, 280, 0xe2d9c8, .02);
-    flat(0, 760, WORLD_W, 120, 0x5f6575, .03); flat(1140, 0, 120, WORLD_H, 0x5f6575, .03);
+    flat(0, 760, TOWN_W, 120, 0x5f6575, .03); flat(1140, 0, 120, TOWN_H, 0x5f6575, .03);
     const lane = { emissive: 0x7fe3ff, emissiveIntensity: .7 };                                       // glowing road markings
-    for (let x = 0; x < WORLD_W; x += 56) { if (x > 1100 && x < 1280) continue; flat(x, 818, 30, 4, 0xf2fbff, .04, lane); }
-    for (let y = 0; y < WORLD_H; y += 56) { if (y > 730 && y < 900) continue; flat(1198, y, 4, 30, 0xf2fbff, .04, lane); }
+    for (let x = 0; x < TOWN_W; x += 56) { if (x > 1100 && x < 1280) continue; flat(x, 818, 30, 4, 0xf2fbff, .04, lane); }
+    for (let y = 0; y < TOWN_H; y += 56) { if (y > 730 && y < 900) continue; flat(1198, y, 4, 30, 0xf2fbff, .04, lane); }
     // turquoise sea with moving waves, and the pond
     const sg = new T.PlaneGeometry(1140 / S, 260 / S, 28, 7); sea = new T.Mesh(sg, M(0x1fb3c9, { transparent: true, opacity: .92, roughness: .15, metalness: .15 }));
     sea.rotation.x = -Math.PI / 2; sea.position.set(570 / S, .03, 1470 / S); scene.add(sea); seaBase = Float32Array.from(sg.attributes.position.array);
     [[140, 0xf4f1e8, .034], [126, 0x4fd0cc, .035], [108, 0x1fb3c9, .04]].forEach(([r, c, y]) => { const p = new T.Mesh(new T.CircleGeometry(1, 40), M(c)); p.rotation.x = -Math.PI / 2; p.scale.set(r / S, 72 / 125 * r / S, 1); p.position.set(500 / S, y, 330 / S); scene.add(p); });
+    tg.position.set(WORLD_OX / S, 0, WORLD_OY / S); _scene.add(tg); scene = _scene;
     WORLD_BUILDINGS.forEach(building);
     WORLD_DECOR.forEach(d => {
       const x = d.x / S, z = d.y / S, k = d.s / 56;

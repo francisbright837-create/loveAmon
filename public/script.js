@@ -1841,8 +1841,11 @@ async function loadMapUsers() {
 
 // ==================== WORLD (big town: houses, cars, places to visit) ====================
 
-const WORLD_W = 3600;   // the town grew eastward (mall + cinema). Must match sockets/world.js
-const WORLD_H = 1600;  // must match server.js
+const WORLD_W = 4800;   // round map (4800 x 4800). MUST match sockets/world.js
+const WORLD_H = 4800;   // MUST match server.js
+const WORLD_CX = 2400, WORLD_CY = 2400, WORLD_R = 2300;   // the round island: centre + radius
+const WORLD_OX = 600, WORLD_OY = 1600;                    // the old town (3600 x 1600) now sits here, in the middle of the island
+const TOWN_W = 3600, TOWN_H = 1600;
 const WORLD_PAD = 24;
 
 const WORLD_EMOTES = { heart: '❤️', wave: '👋', dance: '💃' };
@@ -1860,6 +1863,7 @@ const WORLD_PLACES = {
   beach:  { x: 560,  y: 1180 },
   houses: { x: 1700, y: 1235 }
 };
+Object.values(WORLD_PLACES).forEach(p => { p.x += WORLD_OX; p.y += WORLD_OY; });
 
 let worldRoom = 'town';
 let worldAnimFrame = null;
@@ -1918,6 +1922,14 @@ function openWorld() {
         next[u.userId] = merged;
       });
       worldUsers = next;
+      const meU = worldUsers[currentUser.id];
+      if (meU && !window.__w3Spawned) {            // the map moved: put me at the plaza the first time
+        window.__w3Spawned = true;
+        if (meU.x < WORLD_OX || meU.x > WORLD_OX + TOWN_W || meU.y < WORLD_OY || meU.y > WORLD_OY + TOWN_H) {
+          meU.x = meU.dx = WORLD_PLACES.plaza.x; meU.y = meU.dy = WORLD_PLACES.plaza.y; worldTarget = null; worldCamSnap = true;
+          worldSocket.emit('world:move', { x: meU.x, y: meU.y });
+        }
+      }
       checkWorldProximity();
     });
 
@@ -2418,15 +2430,24 @@ WORLD_BUILDINGS.push(
   { x: 760,  y: 1040, w: 180, h: 120, color: '#ffd9a0', roof: 'flat', roofH: 0, roofColor: '#e67e22', sign: '🍹', label: 'Beach Bar' }
 );
 
+// new Villa district in the north of the island: Home 7 - Home 18 (all of them can be bought)
+for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+  const n = 7 + r * 6 + c;
+  WORLD_BUILDINGS.push({ x: 1000 + c * 280, y: -900 + r * 300, w: 200, h: 140, color: ['#f4a6a6', '#a6c8f4', '#f4e0a6', '#b6e3b0', '#d9b6f0', '#f4c8a6'][n % 6],
+    roof: 'tri', roofH: 70, roofColor: ['#a8453a', '#3a5ca8', '#8a6d2f'][n % 3], label: 'Home ' + n });
+}
+WORLD_BUILDINGS.forEach(b => { b.x += WORLD_OX; b.y += WORLD_OY; });
+
 // things you can't walk through: buildings, the pond, the sea
 const WORLD_SOLIDS = WORLD_BUILDINGS.map(b => ({ x: b.x, y: b.y - b.roofH, w: b.w, h: b.h + b.roofH }));
-WORLD_SOLIDS.push({ x: 395, y: 275, w: 210, h: 110 }, { x: 0, y: 1345, w: 1140, h: 255 });
+WORLD_SOLIDS.push({ x: 395 + WORLD_OX, y: 275 + WORLD_OY, w: 210, h: 110 }, { x: WORLD_OX, y: 1345 + WORLD_OY, w: 1140, h: 255 });
 
 // cars you can hop into (tap one while standing close)
 const WORLD_PARKED_CARS = [
   { e: '🚗', x: 1500, y: 1235 }, { e: '🚙', x: 1780, y: 1235 }, { e: '🚕', x: 2060, y: 1235 },
   { e: '🚓', x: 1480, y: 716 },  { e: '🏎️', x: 1900, y: 716 },  { e: '🚌', x: 760, y: 716 }
 ];
+WORLD_PARKED_CARS.forEach(c => { c.x += WORLD_OX; c.y += WORLD_OY; });
 
 // cars driving around the roads for everyone to see (position comes from the clock, so it matches)
 const WORLD_TRAFFIC = [
@@ -2461,11 +2482,14 @@ const WORLD_DECOR = (() => {
   put('🌷', 1350, 1210, 2330, 1260, 14, 24);
   [['🪴', 1070, 710], ['🪴', 1330, 710], ['🪴', 1070, 930], ['🪴', 1330, 930],
    ['🪑', 380, 450], ['🪑', 620, 450], ['🪑', 500, 200]].forEach(([e, x, y]) => out.push({ e, x, y, s: 36 }));
-  return out;
+  // trees around the new Villa district (not on the houses, not off the island)
+  put('🌳', -300, -1500, 3900, -300, 70, 56, (x, y) => (x > 950 && x < 2650 && y > -980 && y < -420) || Math.hypot(x - 1800, y - 800) > 2100);
+  return out.map(d => Object.assign(d, { x: d.x + WORLD_OX, y: d.y + WORLD_OY }));
 })();
 
 function worldBlocked(x, y) {
   if (worldRoom !== 'town' && window.worldRoomBlocked) return window.worldRoomBlocked(x, y);   // furniture + walls of the room you are in
+  if (Math.hypot(x - WORLD_CX, y - WORLD_CY) > WORLD_R - 60) return true;   // the dark blue sea at the edge of the island
   for (const r of WORLD_SOLIDS) {
     if (x > r.x - 12 && x < r.x + r.w + 12 && y > r.y - 8 && y < r.y + r.h + 14) return true;
   }
@@ -2473,12 +2497,12 @@ function worldBlocked(x, y) {
 }
 
 function worldTrafficPos(c, t) {
-  const span = (c.lane === 'E' || c.lane === 'W' ? WORLD_W : WORLD_H) + 240;
+  const span = (c.lane === 'E' || c.lane === 'W' ? TOWN_W : TOWN_H) + 240;
   const d = (t * c.sp + c.off) % span;
-  if (c.lane === 'E') return { x: d - 120, y: 795, flip: true, rot: 0 };
-  if (c.lane === 'W') return { x: WORLD_W + 120 - d, y: 845, flip: false, rot: 0 };
-  if (c.lane === 'S') return { x: 1170, y: d - 120, flip: false, rot: -Math.PI / 2 };
-  return { x: 1230, y: WORLD_H + 120 - d, flip: false, rot: Math.PI / 2 };
+  if (c.lane === 'E') return { x: WORLD_OX + d - 120, y: WORLD_OY + 795, flip: true, rot: 0 };
+  if (c.lane === 'W') return { x: WORLD_OX + TOWN_W + 120 - d, y: WORLD_OY + 845, flip: false, rot: 0 };
+  if (c.lane === 'S') return { x: WORLD_OX + 1170, y: WORLD_OY + d - 120, flip: false, rot: -Math.PI / 2 };
+  return { x: WORLD_OX + 1230, y: WORLD_OY + TOWN_H + 120 - d, flip: false, rot: Math.PI / 2 };
 }
 
 function drawWorldCarEmoji(ctx, e, x, y, size, flip, rot) {
@@ -2638,11 +2662,12 @@ function drawWorldMinimap(ctx) {
 
   ctx.save();
   ctx.globalAlpha = 0.88;
-  ctx.fillStyle = '#8fd18a'; ctx.fillRect(mx, my, mw, mh);
-  ctx.fillStyle = '#3fa9dc'; ctx.fillRect(mx, my + 1340 * sy, 1140 * sx, 260 * sy);
+  ctx.fillStyle = '#0a2a66'; ctx.fillRect(mx, my, mw, mh);
+  ctx.fillStyle = '#8fd18a'; ctx.beginPath(); ctx.arc(mx + WORLD_CX * sx, my + WORLD_CY * sy, WORLD_R * sx, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3fa9dc'; ctx.fillRect(mx + WORLD_OX * sx, my + (WORLD_OY + 1340) * sy, 1140 * sx, 260 * sy);
   ctx.fillStyle = '#4a4a55';
-  ctx.fillRect(mx, my + 760 * sy, mw, 120 * sy);
-  ctx.fillRect(mx + 1140 * sx, my, 120 * sx, mh);
+  ctx.fillRect(mx + WORLD_OX * sx, my + (WORLD_OY + 760) * sy, TOWN_W * sx, 120 * sy);
+  ctx.fillRect(mx + (WORLD_OX + 1140) * sx, my + 200 * sy, 120 * sx, (WORLD_H - 400) * sy);
   ctx.fillStyle = '#c0785a';
   WORLD_BUILDINGS.forEach(b => ctx.fillRect(mx + b.x * sx, my + b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy)));
   ctx.restore();
