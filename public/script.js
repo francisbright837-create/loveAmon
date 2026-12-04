@@ -2889,7 +2889,8 @@ function enterPortal(id) {
   if (prompt) prompt.style.display = 'none';
   leaveWorld();                        // our avatar disappears from the town while we are inside
   fortressOpen = true;
-  const back = () => { fortressOpen = false; openWorld(); };
+  const t0 = Date.now();
+  const back = () => { fortressOpen = false; openWorld(); setTimeout(() => { if (window.W3Reward) window.W3Reward(Date.now() - t0); }, 600); };
   if (typeof openFortress === 'function') openFortress(back);
   else { showMessage('The 3D game could not load'); back(); }
 }

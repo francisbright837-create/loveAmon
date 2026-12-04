@@ -213,7 +213,7 @@
 
   /* ---------------- walking inside a room (replaces script.js movement only while inside) ---------------- */
   function roomTick(now) {
-    const r = cur.rd, dt = Math.min(50, now - (cur.last || now)); cur.last = now;
+    const r = cur.rd, dt = Math.min(100, now - (cur.last || now)); cur.last = now;
     try { worldTarget = null; } catch (e) { /* script.js target is not used inside rooms */ }
     const k = W.keys(); let dx = 0, dy = 0, keyed = false;
     if (k.w || k.s || k.a || k.d) {
@@ -228,7 +228,7 @@
       if (d < 4) { cur.target = null; } else { dx = tx / d; dy = ty / d; }
     }
     if (!dx && !dy) { cur.moving = false; return; }
-    const step = dt * .18, nx = cur.pos.x + dx * step, ny = cur.pos.y + dy * step;
+    const step = dt * .25, nx = cur.pos.x + dx * step, ny = cur.pos.y + dy * step;
     let moved = false;
     if (!roomBlocked(r, nx, cur.pos.y)) { cur.pos.x = nx; moved = true; }
     if (!roomBlocked(r, cur.pos.x, ny)) { cur.pos.y = ny; moved = true; }
@@ -313,6 +313,17 @@
     spend(n) { if (this.coins < n) return false; if (window.W3_COINS) return !!window.W3_COINS.spend(n); this.s.coins -= n; this.save(); return true; },
     add(n) { if (this.s) { this.s.coins += n; this.save(); } }
   };
+  // ---- levels: every portal run gives XP; a higher level means more coins from the next portal ----
+  const levelOf = xp => 1 + Math.floor((xp || 0) / 100);
+  window.W3Reward = function (ms) {
+    if (!Wallet.load()) return;
+    if (ms < 30000) { toast('🌀 Stay at least 30 seconds inside a portal to earn coins'); return; }
+    const before = levelOf(Wallet.s.xp), coins = 10 * before;
+    Wallet.s.xp = (Wallet.s.xp || 0) + 40; Wallet.add(coins);
+    const after = levelOf(Wallet.s.xp);
+    toast('🌀 Portal complete! +' + coins + ' 🪙 (Level ' + before + ')' + (after > before ? ' · ⬆️ Level ' + after + '!' : ''));
+  };
+  window.W3Level = () => (Wallet.load() ? levelOf(Wallet.s.xp) : 1);
   const priceOf = (slot, opt) => (PRICE[slot] && PRICE[slot][opt]) || 0;
   const owned = (slot, opt) => !priceOf(slot, opt) || !Wallet.load() || !!Wallet.s.own[slot + ':' + opt];
   const hasTicket = () => !!(Wallet.load() && Wallet.s.ticket === new Date().toISOString().slice(0, 10));
@@ -473,5 +484,15 @@
   // leaving the world while inside a room puts you back in the town
   setInterval(() => { const ws = $('world-screen'); if (cur && (!ws || ws.style.display === 'none')) { cur = null; closeShop(); W.setDist(15); snap = 3; } }, 700);
 
+  // full-screen button (Android / computers; iPhones do not allow it for web pages)
+  (function () {
+    const de = document.documentElement, st = $('world-stage');
+    if (!st || !(de.requestFullscreen || de.webkitRequestFullscreen)) return;
+    const b = document.createElement('button');
+    b.textContent = '⛶'; b.setAttribute('aria-label', 'Full screen');
+    b.style.cssText = 'position:absolute;right:10px;top:64px;z-index:4;width:40px;height:40px;margin:0;padding:0;border-radius:50%;font-size:20px;background:rgba(0,0,0,.45)';
+    b.onclick = () => { const on = document.fullscreenElement || document.webkitFullscreenElement; if (on) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (de.requestFullscreen || de.webkitRequestFullscreen).call(de); };
+    st.appendChild(b);
+  })();
   window.W3Rooms = { enter: enterRoom, exit: exitRoom, doors: () => doors, current: () => cur && cur.id };
 })();

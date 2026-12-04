@@ -264,22 +264,22 @@
     const stage = document.getElementById('world-stage'); c2 = document.getElementById('world-canvas');
     stage.insertBefore(c3, c2); c2.style.cssText += ';position:absolute;left:0;top:0;z-index:1';
     R = new T.WebGLRenderer({ canvas: c3, antialias: true }); R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .95;
+    R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
     scene = new T.Scene(); scene.background = new T.Color(0x0a2a66); scene.fog = new T.Fog(0x0a2a66, 60, 150);
     cam = new T.PerspectiveCamera(52, 1, .1, 200);
-    scene.add(new T.HemisphereLight(0xeef7ff, 0x7f9f72, .64));
-    sun = new T.DirectionalLight(0xfff1d0, .85); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    scene.add(new T.HemisphereLight(0xcfe3ff, 0x6b7f55, .55));
+    sun = new T.DirectionalLight(0xffe2b0, 1.05); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -30; sc.right = sc.top = 30; sc.near = 1; sc.far = 120; scene.add(sun, sun.target);
 
     const base = new T.Mesh(new T.PlaneGeometry(WORLD_W / S + 40, WORLD_H / S + 40), M(0x0a2a66)); base.rotation.x = -Math.PI / 2; base.position.set(WORLD_W / S / 2, -.01, WORLD_H / S / 2); base.receiveShadow = true; scene.add(base);
     // the round island: green land, a sandy beach edge and a ring of shallow water, then dark blue sea
     const CR = WORLD_R / S, CX = WORLD_CX / S, CZ = WORLD_CY / S, disc = (r0, r1, c, y) => { const m = new T.Mesh(r0 ? new T.RingGeometry(r0, r1, 120) : new T.CircleGeometry(r1, 120), M(c)); m.rotation.x = -Math.PI / 2; m.position.set(CX, y, CZ); m.receiveShadow = true; scene.add(m); };
-    disc(0, CR, 0x7fcf86, 0); disc(CR - 1.6, CR, 0xf3e6bd, .006); disc(CR, CR + 2, 0x1c4fa0, .004); disc(CR + 2, CR + 4.5, 0x12388a, .003);
-    flat(WORLD_OX + 1140, WORLD_CY - WORLD_R + 120, 120, WORLD_R * 2 - 240, 0x5f6575, .03); flat(WORLD_OX + 300, WORLD_OY - 300, 2900, 110, 0x5f6575, .03);   // roads into the Villa district
+    disc(0, CR, 0x6e9c58, 0); disc(CR - 1.6, CR, 0xf3e6bd, .006); disc(CR, CR + 2, 0x1c4fa0, .004); disc(CR + 2, CR + 4.5, 0x12388a, .003);
+    flat(WORLD_OX + 1140, WORLD_CY - WORLD_R + 120, 120, WORLD_R * 2 - 240, 0x3b3e46, .03); flat(WORLD_OX + 300, WORLD_OY - 300, 2900, 110, 0x3b3e46, .03);   // roads into the Villa district
     const _scene = scene, tg = new T.Group(); scene = tg;   // the old town's ground is drawn for its old corner; shift it to the middle of the island
     flat(60, 60, 980, 620, 0x86d68a, .01); flat(1340, 60, 1000, 620, 0xefdcb8, .01); flat(1340, 960, 1000, 580, 0x8cd88c, .01);
     flat(60, 960, 980, 385, 0xf5dfa6, .01); flat(1040, 680, 320, 280, 0xe2d9c8, .02);
-    flat(0, 760, TOWN_W, 120, 0x5f6575, .03); flat(1140, 0, 120, TOWN_H, 0x5f6575, .03);
+    flat(0, 760, TOWN_W, 120, 0x3b3e46, .03); flat(1140, 0, 120, TOWN_H, 0x3b3e46, .03);
     const lane = { emissive: 0x7fe3ff, emissiveIntensity: .7 };                                       // glowing road markings
     for (let x = 0; x < TOWN_W; x += 56) { if (x > 1100 && x < 1280) continue; flat(x, 818, 30, 4, 0xf2fbff, .04, lane); }
     for (let y = 0; y < TOWN_H; y += 56) { if (y > 730 && y < 900) continue; flat(1198, y, 4, 30, 0xf2fbff, .04, lane); }
