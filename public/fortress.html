@@ -45,6 +45,7 @@ body.lefty .btn{right:auto;left:calc(var(--x)*var(--bs) + env(safe-area-inset-le
 .btn.on{background:rgba(201,164,92,.38);transform:scale(.92)}
 #bA{--x:14px;--y:28px;--s:96px;font-size:17px}
 #bR{--x:118px;--y:18px;--s:64px}
+#bB{--x:198px;--y:58px;--s:62px;border-color:rgba(150,200,255,.85)}
 #bL{--x:30px;--y:134px;--s:58px}
 #bP{--x:118px;--y:90px;--s:64px;font-size:22px;border-color:rgba(255,160,60,.85)}
 #bF{--x:118px;--y:162px;--s:60px;font-size:22px;border-color:rgba(160,210,255,.85)}
@@ -94,7 +95,7 @@ body.editing #editbar{display:flex}
 <div id="fade"></div>
 <div id="rot"><div><b>📱</b>Rotate your phone<br>to landscape to play</div></div>
 <div id="msg"></div><div id="lock"></div><div id="joy"><i></i></div>
-<div class="btn" id="bA">Attack</div><div class="btn" id="bR">Roll</div><div class="btn" id="bL">Lock</div><div class="btn" id="bP" style="display:none">✨<br><small>Power</small></div><div class="btn" id="bF" style="display:none">🦅<br><small>Fly</small></div>
+<div class="btn" id="bA">Attack</div><div class="btn" id="bB">Block</div><div class="btn" id="bR">Roll</div><div class="btn" id="bL">Lock</div><div class="btn" id="bP" style="display:none">✨<br><small>Power</small></div><div class="btn" id="bF" style="display:none">🦅<br><small>Fly</small></div>
 <div id="tools"><button class="tb" id="bPause" title="Pause">⏸</button><button class="tb" id="bFS" title="Fullscreen">⛶</button><button class="tb" id="bSet" title="Settings">⚙</button><button class="tb" id="exit">✕ Exit</button></div>
 <div id="editbar"><span>Drag any button to move it</span><button class="tb" id="eReset">Reset</button><button class="tb" id="eDone">✓ Done</button></div>
 <div id="menu"><div class="panel">
@@ -128,7 +129,7 @@ body.editing #editbar{display:flex}
   <div class="two"><button class="mb" id="mBack">← Back</button><button class="mb big" id="mRes2">▶ Resume</button></div>
  </div>
 </div></div>
-<div id="help">WASD move · Space roll · J / click attack · K power · F fly · Q lock-on · Esc pause · drag to turn camera</div>
+<div id="help">WASD move · Space roll · J / click attack · L / right-click block · K power · F fly · Q lock-on · Esc pause · drag to turn camera</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="fortress.js?v=4"></script>
+<script src="fortress.js?v=5"></script>
 </body></html>
