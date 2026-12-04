@@ -6,7 +6,7 @@
   const T = THREE, S = 40;                          // 1 unit in 3D = 40 pixels of the old 2D map
   const origDraw = window.drawWorld, origPoint = window.worldEventPoint;
   let ON = false, started = false, R, scene, cam, sun, c3, c2;
-  let yaw = 0, dist = 15, camPos = new T.Vector3(30, 14, 30), camLook = new T.Vector3(30, 1, 20);
+  let yaw = 0, dist = 9, camPos = new T.Vector3(30, 14, 30), camLook = new T.Vector3(30, 1, 20);
   const avatars = {}, parked = [], traffic = [], portals = {}, pickables = [], keys = {};
   const hooks = {};   // world-interact.js plugs in here (rooms, sitting, shops). Everything is optional and wrapped in try/catch.
   const safe = (f, a, dflt) => { try { return f ? f(a) : dflt; } catch (e) { console.warn('world hook failed:', e); return dflt; } };
@@ -382,11 +382,16 @@
     // sea waves
     if (sea) { const a = sea.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(t * 1.6 + seaBase[i * 3] * 1.1 + seaBase[i * 3 + 1] * .8) * .07); a.needsUpdate = true; }
     // camera follows me
-    const cf = safe(hooks.camTarget, null, null), pitch = .95;
+    const cf = safe(hooks.camTarget, null, null), inRoom = !!(window.W3Rooms && window.W3Rooms.current && window.W3Rooms.current());
+    const low = !cf && !inRoom, pitch = low ? .3 : .95;          // outside: camera sits behind the character, like a normal 3D game
+    if (low && me) {                                              // and swings round behind them as they walk
+      const A = avatars[currentUser.id];
+      if (A && Math.hypot(me.x - me.dx, me.y - me.dy) > 2) yaw += adiff(yaw, A.heading) * .035;
+    }
     const fx = cf ? cf.x : (me ? me.dx / S : 30), fz = cf ? cf.z : (me ? me.dy / S : 19);
     if (cf && cf.maxYaw) yaw = clamp(yaw, -cf.maxYaw, cf.maxYaw);
-    const want = new T.Vector3(fx + Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + 1, fz + Math.cos(yaw) * Math.cos(pitch) * dist);
-    if (cf && cf.snap) { camPos.copy(want); camLook.set(fx, 1, fz); } else { camPos.lerp(want, .12); camLook.lerp(new T.Vector3(fx, 1, fz), .2); }
+    const want = new T.Vector3(fx + Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + (low ? 2.2 : 1), fz + Math.cos(yaw) * Math.cos(pitch) * dist);
+    if (cf && cf.snap) { camPos.copy(want); camLook.set(fx, low ? 1.9 : 1, fz); } else { camPos.lerp(want, .12); camLook.lerp(new T.Vector3(fx, low ? 1.9 : 1, fz), .2); }
     if (me && !cf) fadeTowers(me.dx / S, me.dy / S);
     cam.position.copy(camPos); cam.lookAt(camLook);
     sun.position.set(fx - 18, 34, fz - 10); sun.target.position.set(fx, 0, fz);
@@ -455,7 +460,7 @@
     return origPoint(e);
   };
   window.W3D = {
-    focus: on => { dist = on ? 8 : 15; }, avatars: () => avatars, hooks,
+    focus: on => { dist = on ? 6 : 9; }, avatars: () => avatars, hooks,
     api: () => ({ T, S, scene, cam, add, box, M, GEO, textSprite, makeCar, clamp, adiff, heading, ready: ON }),
     keys: () => keys, yaw: () => yaw, canvas: () => c2, setDist: d => { dist = d; }, getDist: () => dist
   };
