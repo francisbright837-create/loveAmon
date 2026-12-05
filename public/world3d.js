@@ -383,15 +383,15 @@
     if (sea) { const a = sea.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(t * 1.6 + seaBase[i * 3] * 1.1 + seaBase[i * 3 + 1] * .8) * .07); a.needsUpdate = true; }
     // camera follows me
     const cf = safe(hooks.camTarget, null, null), inRoom = !!(window.W3Rooms && window.W3Rooms.current && window.W3Rooms.current());
-    const low = !cf && !inRoom, pitch = low ? .3 : .95;          // outside: camera sits behind the character, like a normal 3D game
+    const low = !cf && !inRoom, pitch = low ? .3 : inRoom ? .55 : .95;          // outside: camera sits behind the character, like a normal 3D game
     if (low && me) {                                              // and swings round behind them as they walk
       const A = avatars[currentUser.id];
       if (A && Math.hypot(me.x - me.dx, me.y - me.dy) > 2) yaw += adiff(yaw, A.heading) * .035;
     }
     const fx = cf ? cf.x : (me ? me.dx / S : 30), fz = cf ? cf.z : (me ? me.dy / S : 19);
     if (cf && cf.maxYaw) yaw = clamp(yaw, -cf.maxYaw, cf.maxYaw);
-    const want = new T.Vector3(fx + Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + (low ? 2.2 : 1), fz + Math.cos(yaw) * Math.cos(pitch) * dist);
-    if (cf && cf.snap) { camPos.copy(want); camLook.set(fx, low ? 1.9 : 1, fz); } else { camPos.lerp(want, .12); camLook.lerp(new T.Vector3(fx, low ? 1.9 : 1, fz), .2); }
+    const want = new T.Vector3(fx + Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + (low ? 2.2 : inRoom ? 1.6 : 1), fz + Math.cos(yaw) * Math.cos(pitch) * dist);
+    if (cf && cf.snap) { camPos.copy(want); camLook.set(fx, low ? 1.9 : inRoom ? 1.3 : 1, fz); } else { camPos.lerp(want, .12); camLook.lerp(new T.Vector3(fx, low ? 1.9 : inRoom ? 1.3 : 1, fz), .2); }
     if (me && !cf) fadeTowers(me.dx / S, me.dy / S);
     cam.position.copy(camPos); cam.lookAt(camLook);
     sun.position.set(fx - 18, 34, fz - 10); sun.target.position.set(fx, 0, fz);

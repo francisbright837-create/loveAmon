@@ -284,7 +284,7 @@
       if (!roomMesh[door.room]) roomMesh[door.room] = buildRoomMeshes(door.room);
       Object.keys(roomMesh).forEach(k => { roomMesh[k].visible = k === door.room; });
       cur = { id: door.room, rd, pos: { x: rd.w / 2, y: rd.h - 60 }, heading: 0, moving: false, phase: 0, seat: null, target: null, sitOnArrive: null, last: 0, oldDist: W.getDist() };
-      W.setDist(11); snap = 3; try { worldTarget = null; } catch (e) { /* ignore */ }
+      W.setDist(8); snap = 3; try { worldTarget = null; } catch (e) { /* ignore */ }
     });
   }
   function exitRoom() {
