@@ -275,19 +275,23 @@
     // the round island: green land, a sandy beach edge and a ring of shallow water, then dark blue sea
     const CR = WORLD_R / S, CX = WORLD_CX / S, CZ = WORLD_CY / S, disc = (r0, r1, c, y) => { const m = new T.Mesh(r0 ? new T.RingGeometry(r0, r1, 120) : new T.CircleGeometry(r1, 120), M(c)); m.rotation.x = -Math.PI / 2; m.position.set(CX, y, CZ); m.receiveShadow = true; scene.add(m); };
     disc(0, CR, 0x6e9c58, 0); disc(CR - 1.6, CR, 0xf3e6bd, .006); disc(CR, CR + 2, 0x1c4fa0, .004); disc(CR + 2, CR + 4.5, 0x12388a, .003);
-    flat(WORLD_OX + 1140, WORLD_CY - WORLD_R + 120, 120, WORLD_R * 2 - 240, 0x3b3e46, .03); flat(WORLD_OX + 300, WORLD_OY - 300, 2900, 110, 0x3b3e46, .03);   // roads into the Villa district
-    const _scene = scene, tg = new T.Group(); scene = tg;   // the old town's ground is drawn for its old corner; shift it to the middle of the island
-    flat(60, 60, 980, 620, 0x86d68a, .01); flat(1340, 60, 1000, 620, 0xefdcb8, .01); flat(1340, 960, 1000, 580, 0x8cd88c, .01);
-    flat(60, 960, 980, 385, 0xf5dfa6, .01); flat(1040, 680, 320, 280, 0xe2d9c8, .02);
-    flat(0, 760, TOWN_W, 120, 0x3b3e46, .03); flat(1140, 0, 120, TOWN_H, 0x3b3e46, .03);
-    const lane = { emissive: 0x7fe3ff, emissiveIntensity: .7 };                                       // glowing road markings
-    for (let x = 0; x < TOWN_W; x += 56) { if (x > 1100 && x < 1280) continue; flat(x, 818, 30, 4, 0xf2fbff, .04, lane); }
-    for (let y = 0; y < TOWN_H; y += 56) { if (y > 730 && y < 900) continue; flat(1198, y, 4, 30, 0xf2fbff, .04, lane); }
-    // turquoise sea with moving waves, and the pond
-    const sg = new T.PlaneGeometry(1140 / S, 260 / S, 28, 7); sea = new T.Mesh(sg, M(0x1fb3c9, { transparent: true, opacity: .92, roughness: .15, metalness: .15 }));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(570 / S, .03, 1470 / S); scene.add(sea); seaBase = Float32Array.from(sg.attributes.position.array);
-    [[140, 0xf4f1e8, .034], [126, 0x4fd0cc, .035], [108, 0x1fb3c9, .04]].forEach(([r, c, y]) => { const p = new T.Mesh(new T.CircleGeometry(1, 40), M(c)); p.rotation.x = -Math.PI / 2; p.scale.set(r / S, 72 / 125 * r / S, 1); p.position.set(500 / S, y, 330 / S); scene.add(p); });
-    tg.position.set(WORLD_OX / S, 0, WORLD_OY / S); _scene.add(tg); scene = _scene;
+    // the real Blantyre roads (blantyre-map.js): one mesh per road type, so the phone only draws 5 things
+    const RW = [70, 56, 44, 34, 14], RC = [0x34373e, 0x3a3d45, 0x41444d, 0x4a4d56, 0x5c5f68];
+    for (let t = 0; t < 5; t++) {
+      const P = [], N = [], I = []; let n = 0, hw = RW[t] / 2, y = .045 - t * .006;
+      BLANTYRE.roads.forEach(([rt, c]) => {
+        if (rt !== t) return;
+        for (let i = 0; i < c.length - 2; i += 2) {
+          let x0 = c[i], y0 = c[i + 1], x1 = c[i + 2], y1 = c[i + 3], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (!L) continue;
+          dx /= L; dy /= L; x0 -= dx * hw; y0 -= dy * hw; x1 += dx * hw; y1 += dy * hw;
+          const px = -dy * hw, py = dx * hw;
+          [[x0 + px, y0 + py], [x0 - px, y0 - py], [x1 - px, y1 - py], [x1 + px, y1 + py]].forEach(([qx, qy]) => { P.push(qx / S, y, qy / S); N.push(0, 1, 0); });
+          I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
+        }
+      });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I);
+      const m = new T.Mesh(g, M(RC[t], { side: T.DoubleSide })); m.receiveShadow = true; scene.add(m);
+    }
     WORLD_BUILDINGS.forEach(building);
     WORLD_DECOR.forEach(d => {
       const x = d.x / S, z = d.y / S, k = d.s / 56;

@@ -1844,8 +1844,7 @@ async function loadMapUsers() {
 const WORLD_W = 4800;   // round map (4800 x 4800). MUST match sockets/world.js
 const WORLD_H = 4800;   // MUST match server.js
 const WORLD_CX = 2400, WORLD_CY = 2400, WORLD_R = 2300;   // the round island: centre + radius
-const WORLD_OX = 600, WORLD_OY = 1600;                    // the old town (3600 x 1600) now sits here, in the middle of the island
-const TOWN_W = 3600, TOWN_H = 1600;
+const WORLD_OX = 0, WORLD_OY = 0, TOWN_W = WORLD_W, TOWN_H = WORLD_H;   // (old town offsets, not used any more: the map is the real Blantyre, see blantyre-map.js)
 const WORLD_PAD = 24;
 
 const WORLD_EMOTES = { heart: '❤️', wave: '👋', dance: '💃' };
@@ -1856,14 +1855,7 @@ const WORLD_WALK_SPEED = 230;    // world units per second
 const WORLD_CAR_SPEED = 560;
 
 // where each "go to" button drops you
-const WORLD_PLACES = {
-  plaza:  { x: 1200, y: 700 },
-  park:   { x: 520,  y: 560 },
-  cafe:   { x: 1600, y: 520 },
-  beach:  { x: 560,  y: 1180 },
-  houses: { x: 1700, y: 1235 }
-};
-Object.values(WORLD_PLACES).forEach(p => { p.x += WORLD_OX; p.y += WORLD_OY; });
+const WORLD_PLACES = Object.fromEntries(Object.entries(BLANTYRE.places).map(([k, p]) => [k, { x: p[0], y: p[1] }]));
 
 let worldRoom = 'town';
 let worldAnimFrame = null;
@@ -1925,7 +1917,7 @@ function openWorld() {
       const meU = worldUsers[currentUser.id];
       if (meU && !window.__w3Spawned) {            // the map moved: put me at the plaza the first time
         window.__w3Spawned = true;
-        if (meU.x < WORLD_OX || meU.x > WORLD_OX + TOWN_W || meU.y < WORLD_OY || meU.y > WORLD_OY + TOWN_H) {
+        if (true) {
           meU.x = meU.dx = WORLD_PLACES.plaza.x; meU.y = meU.dy = WORLD_PLACES.plaza.y; worldTarget = null; worldCamSnap = true;
           worldSocket.emit('world:move', { x: meU.x, y: meU.y });
         }
@@ -2415,77 +2407,18 @@ function drawWorldEmote(ctx, u, now) {
 
 const WORLD_EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",serif';
 
-const WORLD_BUILDINGS = [];
-['#f4a6a6', '#a6c8f4', '#f4e0a6', '#b6e3b0', '#d9b6f0', '#f4c8a6'].forEach((color, i) => {
-  const col = i % 3, row = Math.floor(i / 3);
-  WORLD_BUILDINGS.push({
-    x: 1400 + col * 280, y: row ? 1340 : 1060, w: 200, h: 140, color,
-    roof: 'tri', roofH: 70, roofColor: ['#a8453a', '#3a5ca8', '#8a6d2f'][col], label: 'Home ' + (i + 1)
-  });
-});
-WORLD_BUILDINGS.push(
-  { x: 1500, y: 220, w: 320, h: 180, color: '#e8c9a0', roof: 'flat', roofH: 0, roofColor: '#c0392b', sign: '☕', label: 'Café' },
-  { x: 1880, y: 250, w: 200, h: 150, color: '#f2b8a0', roof: 'flat', roofH: 0, roofColor: '#27ae60', sign: '🍕', label: 'Pizza' },
-  { x: 2130, y: 270, w: 170, h: 130, color: '#b8c8f2', roof: 'flat', roofH: 0, roofColor: '#2980b9', sign: '🛍️', label: 'Shop' },
-  { x: 760,  y: 1040, w: 180, h: 120, color: '#ffd9a0', roof: 'flat', roofH: 0, roofColor: '#e67e22', sign: '🍹', label: 'Beach Bar' }
-);
-
-// new Villa district in the north of the island: Home 7 - Home 18 (all of them can be bought)
-for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
-  const n = 7 + r * 6 + c;
-  WORLD_BUILDINGS.push({ x: 1000 + c * 280, y: -900 + r * 300, w: 200, h: 140, color: ['#f4a6a6', '#a6c8f4', '#f4e0a6', '#b6e3b0', '#d9b6f0', '#f4c8a6'][n % 6],
-    roof: 'tri', roofH: 70, roofColor: ['#a8453a', '#3a5ca8', '#8a6d2f'][n % 3], label: 'Home ' + n });
-}
-WORLD_BUILDINGS.forEach(b => { b.x += WORLD_OX; b.y += WORLD_OY; });
+const WORLD_BUILDINGS = BLANTYRE.buildings.map(b => Object.assign({}, b));   // Home 1-18, Café, Pizza, Shop: placed on the real map
 
 // things you can't walk through: buildings, the pond, the sea
 const WORLD_SOLIDS = WORLD_BUILDINGS.map(b => ({ x: b.x, y: b.y - b.roofH, w: b.w, h: b.h + b.roofH }));
-WORLD_SOLIDS.push({ x: 395 + WORLD_OX, y: 275 + WORLD_OY, w: 210, h: 110 }, { x: WORLD_OX, y: 1345 + WORLD_OY, w: 1140, h: 255 });
 
 // cars you can hop into (tap one while standing close)
-const WORLD_PARKED_CARS = [
-  { e: '🚗', x: 1500, y: 1235 }, { e: '🚙', x: 1780, y: 1235 }, { e: '🚕', x: 2060, y: 1235 },
-  { e: '🚓', x: 1480, y: 716 },  { e: '🏎️', x: 1900, y: 716 },  { e: '🚌', x: 760, y: 716 }
-];
-WORLD_PARKED_CARS.forEach(c => { c.x += WORLD_OX; c.y += WORLD_OY; });
+const WORLD_PARKED_CARS = BLANTYRE.cars.map(c => Object.assign({}, c));
 
 // cars driving around the roads for everyone to see (position comes from the clock, so it matches)
-const WORLD_TRAFFIC = [
-  { e: '🚕', lane: 'E', off: 0,    sp: 150 }, { e: '🚙', lane: 'E', off: 1100, sp: 125 },
-  { e: '🚌', lane: 'W', off: 300,  sp: 110 }, { e: '🚗', lane: 'W', off: 1500, sp: 150 },
-  { e: '🚓', lane: 'S', off: 200,  sp: 140 }, { e: '🏎️', lane: 'N', off: 700,  sp: 175 }
-];
+const WORLD_TRAFFIC = [];   // (no cars drive on the real map yet)
 
-const WORLD_DECOR = (() => {
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const out = [];
-  const put = (e, x0, y0, x1, y1, n, s, avoid) => {
-    for (let i = 0; i < n; i++) {
-      const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0);
-      if (avoid && avoid(x, y)) continue;
-      out.push({ e, x, y, s });
-    }
-  };
-  const inPond = (x, y) => x > 350 && x < 650 && y > 230 && y < 430;
-  const nearBar = (x, y) => x > 730 && x < 970 && y > 960 && y < 1190;
-
-  put('🌳', 100, 100, 1000, 660, 26, 56, inPond);
-  put('🌲', 100, 100, 1000, 660, 12, 56, inPond);
-  put('🌷', 100, 100, 1000, 660, 26, 26, inPond);
-  put('🌼', 100, 100, 1000, 660, 18, 24, inPond);
-  put('🌴', 100, 990, 1020, 1300, 14, 64, nearBar);
-  put('⛱️', 120, 1000, 1000, 1300, 6, 52, nearBar);
-  put('🐚', 100, 1000, 1020, 1320, 10, 24, nearBar);
-  put('🌳', 2210, 970, 2330, 1530, 6, 56);
-  put('🌳', 1345, 970, 1385, 1530, 4, 56);
-  put('🌷', 1350, 1210, 2330, 1260, 14, 24);
-  [['🪴', 1070, 710], ['🪴', 1330, 710], ['🪴', 1070, 930], ['🪴', 1330, 930],
-   ['🪑', 380, 450], ['🪑', 620, 450], ['🪑', 500, 200]].forEach(([e, x, y]) => out.push({ e, x, y, s: 36 }));
-  // trees around the new Villa district (not on the houses, not off the island)
-  put('🌳', -300, -1500, 3900, -300, 70, 56, (x, y) => (x > 950 && x < 2650 && y > -980 && y < -420) || Math.hypot(x - 1800, y - 800) > 2100);
-  return out.map(d => Object.assign(d, { x: d.x + WORLD_OX, y: d.y + WORLD_OY }));
-})();
+const WORLD_DECOR = BLANTYRE.trees.map(([x, y, k]) => ({ e: k ? '🌲' : '🌳', x, y, s: 56 }));
 
 function worldBlocked(x, y) {
   if (worldRoom !== 'town' && window.worldRoomBlocked) return window.worldRoomBlocked(x, y);   // furniture + walls of the room you are in
@@ -2664,10 +2597,11 @@ function drawWorldMinimap(ctx) {
   ctx.globalAlpha = 0.88;
   ctx.fillStyle = '#0a2a66'; ctx.fillRect(mx, my, mw, mh);
   ctx.fillStyle = '#8fd18a'; ctx.beginPath(); ctx.arc(mx + WORLD_CX * sx, my + WORLD_CY * sy, WORLD_R * sx, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#3fa9dc'; ctx.fillRect(mx + WORLD_OX * sx, my + (WORLD_OY + 1340) * sy, 1140 * sx, 260 * sy);
-  ctx.fillStyle = '#4a4a55';
-  ctx.fillRect(mx + WORLD_OX * sx, my + (WORLD_OY + 760) * sy, TOWN_W * sx, 120 * sy);
-  ctx.fillRect(mx + (WORLD_OX + 1140) * sx, my + 200 * sy, 120 * sx, (WORLD_H - 400) * sy);
+  [[3, '#6a6d77', 1], [2, '#9a9ca6', 1.2], [1, '#d8d9de', 1.6], [0, '#ffffff', 2]].forEach(([t, col, lw]) => {   // main roads of the real map
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+    BLANTYRE.roads.forEach(([rt, c]) => { if (rt !== t) return; ctx.moveTo(mx + c[0] * sx, my + c[1] * sy); for (let i = 2; i < c.length; i += 2) ctx.lineTo(mx + c[i] * sx, my + c[i + 1] * sy); });
+    ctx.stroke();
+  });
   ctx.fillStyle = '#c0785a';
   WORLD_BUILDINGS.forEach(b => ctx.fillRect(mx + b.x * sx, my + b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy)));
   ctx.restore();
