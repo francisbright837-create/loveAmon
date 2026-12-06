@@ -688,8 +688,12 @@
           showWorldBar(false);
         }
         var stage = document.getElementById('world-stage');
-        stage.addEventListener('pointerdown', hideBarOnTouch, { capture: true, passive: true });
-        stage.addEventListener('touchstart', hideBarOnTouch, { capture: true, passive: true });
+        // listen at the very top of the page, before anything else can swallow the touch; only touches on the game itself count
+        ['pointerdown', 'touchstart', 'mousedown'].forEach(function(t){
+          window.addEventListener(t, function(e){
+            if (e.target && e.target.id === 'world-canvas' && document.getElementById('world-screen').style.display !== 'none') hideBarOnTouch();
+          }, { capture: true, passive: true });
+        });
 
         // while the keyboard is open: fit the World to the visible area (so the character stays in view) and hide the top buttons
         (function(){
@@ -946,7 +950,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="script.js?v=5"></script>
 <script src="look-catalog.js?v=1"></script>
-<script src="world3d.js?v=9"></script>
+<script src="world3d.js?v=10"></script>
 <script src="world-look.js?v=2"></script>
 <script src="world-interact.js?v=4"></script>
 <script src="extras.js?v=9"></script>

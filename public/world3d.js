@@ -6,7 +6,7 @@
   const T = THREE, S = 40;                          // 1 unit in 3D = 40 pixels of the old 2D map
   const origDraw = window.drawWorld, origPoint = window.worldEventPoint;
   let ON = false, started = false, R, scene, cam, sun, c3, c2;
-  let yaw = 0, dist = 9, camPos = new T.Vector3(30, 14, 30), camLook = new T.Vector3(30, 1, 20);
+  let spin = false, yaw = 0, dist = 9, camPos = new T.Vector3(30, 14, 30), camLook = new T.Vector3(30, 1, 20);
   const avatars = {}, parked = [], traffic = [], portals = {}, pickables = [], keys = {};
   const hooks = {};   // world-interact.js plugs in here (rooms, sitting, shops). Everything is optional and wrapped in try/catch.
   const safe = (f, a, dflt) => { try { return f ? f(a) : dflt; } catch (e) { console.warn('world hook failed:', e); return dflt; } };
@@ -296,8 +296,10 @@
     WORLD_PARKED_CARS.forEach(c => { const m = makeCar(c.e); m.position.set(c.x / S, 0, c.y / S); m.rotation.y = -Math.PI / 2; m.userData.anchor = { x: c.x, y: c.y }; scene.add(m); pickables.push(m); parked.push(m); });
     WORLD_TRAFFIC.forEach(c => { const m = makeCar(c.e); scene.add(m); traffic.push({ c, m }); });
     // camera controls: Q/E or the two buttons turn the view, mouse wheel zooms, WASD / arrows walk
-    const mk = (txt, left, f) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'position:absolute;bottom:84px;' + left + ';z-index:4;width:44px;height:44px;margin:0;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;max-width:none'; b.onclick = f; stage.appendChild(b); };
+    const mk = (txt, left, f) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'position:absolute;bottom:84px;' + left + ';z-index:4;width:44px;height:44px;margin:0;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;max-width:none'; b.onclick = f; stage.appendChild(b); return b; };
     mk('⟲', 'left:12px', () => { yaw -= .5; }); mk('⟳', 'left:62px', () => { yaw += .5; });
+    const spinBtn = mk('🔄', 'left:112px', () => { spin = !spin; spinBtn.style.background = spin ? '#ff4d8d' : 'rgba(0,0,0,.45)'; spinBtn.setAttribute('aria-pressed', spin); });   // 360° view: tap to start turning around, tap again to stop
+    spinBtn.title = '360° view'; spinBtn.setAttribute('aria-label', '360 degree view');
     c2.addEventListener('wheel', e => { dist = clamp(dist + e.deltaY * .01, 7, 24); e.preventDefault(); }, { passive: false });
     const typing = e => /INPUT|TEXTAREA/.test((e.target.tagName || ''));
     addEventListener('keydown', e => { if (typing(e)) return; const k = e.key.toLowerCase(); if ('wasd'.includes(k) && k.length === 1) keys[k] = 1; else if (e.key === 'ArrowUp') keys.w = 1; else if (e.key === 'ArrowDown') keys.s = 1; else if (e.key === 'ArrowLeft') keys.a = 1; else if (e.key === 'ArrowRight') keys.d = 1; else if (k === 'q') yaw -= .4; else if (k === 'e') yaw += .4; });
@@ -384,7 +386,8 @@
     // camera follows me
     const cf = safe(hooks.camTarget, null, null), inRoom = !!(window.W3Rooms && window.W3Rooms.current && window.W3Rooms.current());
     const low = !cf && !inRoom, pitch = low ? .3 : inRoom ? .55 : .95;          // outside: camera sits behind the character, like a normal 3D game
-    if (low && me) {                                              // and swings round behind them as they walk
+    if (low && spin) yaw += .014;                                 // 360° view: slowly turn all the way round the character
+    else if (low && me) {                                         // and swings round behind them as they walk
       const A = avatars[currentUser.id];
       if (A && Math.hypot(me.x - me.dx, me.y - me.dy) > 2) yaw += adiff(yaw, A.heading) * .035;
     }
