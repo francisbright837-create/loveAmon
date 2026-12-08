@@ -6,7 +6,7 @@
   const T = THREE, S = 40;                          // 1 unit in 3D = 40 pixels of the old 2D map
   const origDraw = window.drawWorld, origPoint = window.worldEventPoint;
   let ON = false, started = false, R, scene, cam, sun, c3, c2;
-  let spin = false, yaw = 0, dist = 9, camPos = new T.Vector3(30, 14, 30), camLook = new T.Vector3(30, 1, 20);
+  let spin = false, joy = { f: 0, r: 0 }, yaw = 0, dist = 9, camPos = new T.Vector3(30, 14, 30), camLook = new T.Vector3(30, 1, 20);
   const avatars = {}, parked = [], traffic = [], portals = {}, pickables = [], keys = {};
   const hooks = {};   // world-interact.js plugs in here (rooms, sitting, shops). Everything is optional and wrapped in try/catch.
   const safe = (f, a, dflt) => { try { return f ? f(a) : dflt; } catch (e) { console.warn('world hook failed:', e); return dflt; } };
@@ -301,9 +301,40 @@
     WORLD_TRAFFIC.forEach(c => { const m = makeCar(c.e); scene.add(m); traffic.push({ c, m }); });
     // camera controls: Q/E or the two buttons turn the view, mouse wheel zooms, WASD / arrows walk
     const mk = (txt, left, f) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'position:absolute;bottom:84px;' + left + ';z-index:4;width:44px;height:44px;margin:0;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;max-width:none'; b.onclick = f; stage.appendChild(b); return b; };
-    mk('⟲', 'left:12px', () => { yaw -= .5; }); mk('⟳', 'left:62px', () => { yaw += .5; });
-    const spinBtn = mk('🔄', 'left:112px', () => { spin = !spin; spinBtn.style.background = spin ? '#ff4d8d' : 'rgba(0,0,0,.45)'; spinBtn.setAttribute('aria-pressed', spin); });   // 360° view: tap to start turning around, tap again to stop
+    const touch = matchMedia('(pointer:coarse)').matches, pos = n => (touch ? 'right:' : 'left:') + (12 + n * 50) + 'px';   // phones: camera buttons on the right, joystick on the left
+    mk('⟲', pos(0), () => { yaw -= .5; }); mk('⟳', pos(1), () => { yaw += .5; });
+    const spinBtn = mk('🔄', pos(2), () => { spin = !spin; spinBtn.style.background = spin ? '#ff4d8d' : 'rgba(0,0,0,.45)'; spinBtn.setAttribute('aria-pressed', spin); });   // 360° view: tap to start turning around, tap again to stop
     spinBtn.title = '360° view'; spinBtn.setAttribute('aria-label', '360 degree view');
+    if (touch) {
+      // thumb joystick on the left (like a console game): push to walk, release to stop
+      const base = document.createElement('div'), knob = document.createElement('div');
+      base.style.cssText = 'position:absolute;display:none;width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);pointer-events:none;z-index:4';   // floating: it appears under your thumb
+      knob.style.cssText = 'position:absolute;left:38px;top:38px;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none';
+      base.appendChild(knob); stage.appendChild(base);
+      let jid = null, cen = null, jmoved = false, jdAt = 0;
+      const setKeys = () => { keys.w = joy.f > .35 ? 1 : 0; keys.s = joy.f < -.35 ? 1 : 0; keys.d = joy.r > .35 ? 1 : 0; keys.a = joy.r < -.35 ? 1 : 0; };   // rooms read the keys
+      const aim = e => {
+        let dx = e.clientX - cen.x, dy = e.clientY - cen.y; const L = Math.hypot(dx, dy), m = 52; if (L > m) { dx *= m / L; dy *= m / L; }
+        knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; joy.r = dx / m; joy.f = -dy / m; setKeys();
+      };
+      const stop = () => { jid = null; joy.f = joy.r = 0; knob.style.transform = ''; setKeys(); };
+      // touch the left part of the game and drag: the joystick appears where your thumb is. A quick tap still walks to that spot.
+      stage.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'touch' || e.target.id !== 'world-canvas' || e.clientX >= innerWidth * .45 || jid !== null) return;
+        jid = e.pointerId; cen = { x: e.clientX, y: e.clientY }; jmoved = false;
+        const r = stage.getBoundingClientRect(); base.style.left = (e.clientX - r.left - 65) + 'px'; base.style.top = (e.clientY - r.top - 65) + 'px';
+      });
+      addEventListener('pointermove', e => { if (e.pointerId !== jid) return; if (!jmoved && Math.hypot(e.clientX - cen.x, e.clientY - cen.y) > 10) { jmoved = true; base.style.display = 'block'; } if (jmoved) aim(e); });
+      const jend = e => { if (e.pointerId !== jid) return; if (jmoved) jdAt = Date.now(); base.style.display = 'none'; stop(); };
+      addEventListener('pointerup', jend); addEventListener('pointercancel', jend);
+      // drag on the right side of the screen to turn the camera (a quick tap still walks there)
+      let drag = null, draggedAt = 0;
+      stage.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.target.id === 'world-canvas' && e.clientX >= innerWidth * .45) drag = { id: e.pointerId, x: e.clientX, moved: false }; });
+      addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x; if (drag.moved || Math.abs(dx) > 8) { drag.moved = true; yaw -= dx * .008; drag.x = e.clientX; } });
+      const endDrag = e => { if (drag && e.pointerId === drag.id) { if (drag.moved) draggedAt = Date.now(); drag = null; } };
+      addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+      addEventListener('click', e => { if (Date.now() - Math.max(draggedAt, jdAt) < 400 && e.target.id === 'world-canvas') { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
     c2.addEventListener('wheel', e => { dist = clamp(dist + e.deltaY * .01, 7, 24); e.preventDefault(); }, { passive: false });
     const typing = e => /INPUT|TEXTAREA/.test((e.target.tagName || ''));
     addEventListener('keydown', e => { if (typing(e)) return; const k = e.key.toLowerCase(); if ('wasd'.includes(k) && k.length === 1) keys[k] = 1; else if (e.key === 'ArrowUp') keys.w = 1; else if (e.key === 'ArrowDown') keys.s = 1; else if (e.key === 'ArrowLeft') keys.a = 1; else if (e.key === 'ArrowRight') keys.d = 1; else if (k === 'q') yaw -= .4; else if (k === 'e') yaw += .4; });
@@ -436,8 +467,9 @@
     if (!worldCtx || !worldCssW) return;
     const now = performance.now(), t = Date.now() / 1000, users = Object.values(worldUsers), me = worldUsers[currentUser.id];
     // keyboard walking: aim a point ahead of me in the direction of the keys (relative to the camera)
-    if (me && (keys.w || keys.s || keys.a || keys.d)) {
-      const f = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+    const jon = Math.hypot(joy.f, joy.r) > .2;
+    if (me && (keys.w || keys.s || keys.a || keys.d || jon)) {
+      const f = jon ? joy.f : (keys.w ? 1 : 0) - (keys.s ? 1 : 0), r = jon ? joy.r : (keys.d ? 1 : 0) - (keys.a ? 1 : 0);   // the joystick can walk in any direction
       const dx = -Math.sin(yaw) * f + Math.cos(yaw) * r, dz = -Math.cos(yaw) * f - Math.sin(yaw) * r;
       worldTarget = { x: clamp(me.x + dx * 160, WORLD_PAD, WORLD_W - WORLD_PAD), y: clamp(me.y + dz * 160, WORLD_PAD, WORLD_H - WORLD_PAD) }; keyDriven = true;
     } else if (keyDriven) { worldTarget = null; keyDriven = false; }
