@@ -1874,8 +1874,33 @@ function isWorldOpen() {
   return document.getElementById('world-screen').style.display !== 'none';
 }
 
+// ---- privacy: "Visible" = everyone sees you; "Hidden" = you leave the shared world (nobody sees you, you see nobody) ----
+window.worldHidden = (function () { try { return localStorage.getItem('worldHidden') === '1'; } catch (e) { return false; } })();
+function paintWorldPrivacy() { const b = document.getElementById('world-privacy-btn'); if (b) b.textContent = worldHidden ? '🙈 Hidden' : '👁️ Visible'; }
+function makeWorldLocalMe() {   // while hidden, only I exist on my own phone
+  const p = WORLD_PLACES.plaza, old = worldUsers[currentUser.id] || {};
+  worldUsers = { [currentUser.id]: Object.assign({ userId: currentUser.id, name: currentUser.name, profilePicture: currentUser.profilePicture, x: p.x, y: p.y, dx: p.x, dy: p.y, trail: [], phase: 0, room: 'town' }, old) };
+  worldRoom = 'town';
+}
+function toggleWorldPrivacy() {
+  if (!worldHidden) {
+    if (!confirm('Hide yourself? Nobody will see you in the world, and you will not see other players until you are visible again.')) return;
+    worldHidden = true;
+    try { localStorage.setItem('worldHidden', '1'); } catch (e) {}
+    if (worldSocket && worldSocket.connected) worldSocket.emit('world:leave');
+    makeWorldLocalMe();
+  } else {
+    worldHidden = false;
+    try { localStorage.setItem('worldHidden', '0'); } catch (e) {}
+    worldUsers = {};
+    joinWorld();
+  }
+  paintWorldPrivacy();
+}
+
 function joinWorld() {
   if (!worldSocket || !isWorldOpen()) return;
+  if (worldHidden) { makeWorldLocalMe(); return; }
   worldSocket.emit('world:join', {
     name: currentUser.name,
     profilePicture: currentUser.profilePicture
@@ -1884,6 +1909,7 @@ function joinWorld() {
 
 function openWorld() {
   hideAllScreens();
+  paintWorldPrivacy();
   document.getElementById('world-screen').style.display = 'flex';
 
   const canvas = document.getElementById('world-canvas');
@@ -1896,11 +1922,14 @@ function openWorld() {
 
   if (!worldSocket) {
     worldSocket = io({ auth: { token } });
+    const rawEmit = worldSocket.emit.bind(worldSocket);   // while hidden, nothing about me is sent to the server
+    worldSocket.emit = (ev, ...a) => (worldHidden && /^world:(join|move|emote|chat|vehicle|ride|look|appearance|enter|exit)/.test(ev)) ? worldSocket : rawEmit(ev, ...a);
 
     worldSocket.on('connect', joinWorld);
 
     // Full list of everyone in the town (sent on join and when someone arrives)
     worldSocket.on('world:state', ({ room, users }) => {
+      if (worldHidden) return;
       worldRoom = room;
       const next = {};
       users.forEach(u => {
@@ -1926,6 +1955,7 @@ function openWorld() {
     });
 
     worldSocket.on('world:userMoved', ({ userId, x, y }) => {
+      if (worldHidden) return;
       const u = worldUsers[userId];
       if (u) { u.x = x; u.y = y; }
     });
@@ -1941,11 +1971,13 @@ function openWorld() {
     });
 
     worldSocket.on('world:emote', ({ userId, emote }) => {
+      if (worldHidden) return;
       const u = worldUsers[userId];
       if (u && WORLD_EMOTES[emote]) u.emote = { type: emote, start: performance.now() };
     });
 
     worldSocket.on('world:chat', ({ userId, text }) => {
+      if (worldHidden) return;
       const u = worldUsers[userId];
       if (!u) return;
       // a reply from someone else ends the earlier bubbles; otherwise they last 30 seconds
@@ -2418,7 +2450,7 @@ const WORLD_PARKED_CARS = BLANTYRE.cars.map(c => Object.assign({}, c));
 // cars driving around the roads for everyone to see (position comes from the clock, so it matches)
 const WORLD_TRAFFIC = [];   // (no cars drive on the real map yet)
 
-const WORLD_DECOR = BLANTYRE.trees.map(([x, y, k]) => ({ e: k ? '🌲' : '🌳', x, y, s: 56 }));
+const WORLD_DECOR = BLANTYRE.trees.filter((_, i) => i % 3 === 0).map(([x, y, k]) => ({ e: k ? '🌲' : '🌳', x, y, s: 56 }));
 
 function worldBlocked(x, y) {
   if (worldRoom !== 'town' && window.worldRoomBlocked) return window.worldRoomBlocked(x, y);   // furniture + walls of the room you are in

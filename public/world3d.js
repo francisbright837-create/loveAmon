@@ -422,9 +422,9 @@
     const cf = safe(hooks.camTarget, null, null), inRoom = !!(window.W3Rooms && window.W3Rooms.current && window.W3Rooms.current());
     const low = !cf && !inRoom, pitch = low ? .3 : inRoom ? .55 : .95;          // outside: camera sits behind the character, like a normal 3D game
     if (low && spin) yaw += .014;                                 // 360° view: slowly turn all the way round the character
-    else if (low && me) {                                         // and swings round behind them as they walk
+    else if (low && me && !keyDriven) {                                         // and swings round behind them as they walk
       const A = avatars[currentUser.id];
-      if (A && Math.hypot(me.x - me.dx, me.y - me.dy) > 2) yaw += adiff(yaw, A.heading) * .035;
+      if (A && Math.hypot(me.x - me.dx, me.y - me.dy) > 2) yaw += adiff(yaw, A.heading) * .02;
     }
     const fx = cf ? cf.x : (me ? me.dx / S : 30), fz = cf ? cf.z : (me ? me.dy / S : 19);
     if (cf && cf.maxYaw) yaw = clamp(yaw, -cf.maxYaw, cf.maxYaw);
