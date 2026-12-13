@@ -21,23 +21,23 @@ const sc=moon.shadow.camera;sc.left=sc.bottom=-24;sc.right=sc.top=24;sc.near=1;s
 
 /* ---------- five parts of Blantyre (time of day, colours, layout) ---------- */
 const THEMES=[
- {name:'BLANTYRE CITY CENTRE',sub:'The commercial capital has been overrun. Clear the streets.',boss:'The Traffic Tyrant',
+ {name:'BLANTYRE CITY CENTRE',sub:'The commercial capital has been overrun. Clear the streets.',boss:'Demon King Soldier',
   bg:0x9cc4e4,fog:.0095,hemi:[0xcfe4ff,0x7a6a50],hi:1.0,moon:0xfff1d6,mi:1.3,ember:0xfff2c0,fire:0xffd28a,fireHue:null,
   ground:'tarmac',night:false,small:false,round:true,trees:9,stalls:3,buses:3,hill:0x4f7a58,
   walls:[0xe8dcc0,0xd8c090,0xa8c4d8,0xe0b0a8,0xf0f0e8,0xa8c8a0,0xc8c0b0]},
- {name:'NDIRANDE HILLSIDE',sub:'Narrow paths and packed houses. Hold the hill.',boss:'The Hillside Brute',
+ {name:'NDIRANDE HILLSIDE',sub:'Narrow paths and packed houses. Hold the hill.',boss:'Shadow Wolf',
   bg:0xe6c48e,fog:.014,hemi:[0xffe2b0,0x6a4630],hi:.95,moon:0xffc880,mi:1.15,ember:0xffe0a0,fire:0xffc070,fireHue:null,
   ground:'dirt',night:false,small:true,round:false,trees:8,stalls:4,buses:1,hill:0x6a7a48,
   walls:[0xd8a070,0xc8b090,0xb88a68,0xe0d0b0,0x9ab0a0,0xc06a4a,0xd8c8a0]},
- {name:'MANDALA AT DUSK',sub:'Old red brick and long shadows. The church bell tolls.',boss:'The Bell Warden',
+ {name:'MANDALA AT DUSK',sub:'Old red brick and long shadows. The church bell tolls.',boss:'Shadow Dragon',
   bg:0xd8805a,fog:.018,hemi:[0xffa878,0x3a2428],hi:.85,moon:0xff9a60,mi:.95,ember:0xffb070,fire:0xff9a50,fireHue:null,
   ground:'tarmac',night:true,small:false,round:false,trees:10,stalls:2,buses:2,hill:0x3a4a48,
   walls:[0xb0603a,0xc07a50,0xa85a38,0xe0c8a0,0xb87a5a]},
- {name:'CHICHIRI MARKET NIGHT',sub:'Lanterns burn between the stalls. Something is hunting the traders.',boss:'The Market King',
+ {name:'CHICHIRI MARKET NIGHT',sub:'Lanterns burn between the stalls. Something is hunting the traders.',boss:'Toxic Crocodile',
   bg:0x0e1224,fog:.026,hemi:[0x7a88c0,0x1a1420],hi:.75,moon:0xa9bce6,mi:.8,ember:0xffc070,fire:0xffb060,fireHue:null,
   ground:'dirt',night:true,small:false,round:false,trees:5,stalls:8,buses:2,hill:0x1c2a2c,
   walls:[0xd8c8a8,0xb8a890,0xa0b0c0,0xc8a8a0,0xb0b8a0]},
- {name:'SOCHE MOUNTAIN MIDNIGHT',sub:'Cold mist rolls off the mountain. This is the last stand.',boss:'The Mountain Spirit',
+ {name:'SOCHE MOUNTAIN MIDNIGHT',sub:'Cold mist rolls off the mountain. This is the last stand.',boss:'The Demon King Reborn',
   bg:0x080c18,fog:.03,hemi:[0x6f8ad0,0x141a24],hi:.7,moon:0xbfd0ff,mi:.85,ember:0xaec8ff,fire:0xffc880,fireHue:null,
   ground:'tarmac',night:true,small:false,round:true,trees:12,stalls:1,buses:1,hill:0x16242a,
   walls:[0x8890a0,0xa0a8b0,0x90a0a0,0xa89c98,0x98a0b0]}
@@ -232,6 +232,64 @@ function makeRig(c){
   if(c.cape){const cp=new T.Group();cp.position.set(0,.55,.15);tor.add(cp);R.capeMat=new T.MeshStandardMaterial({color:c.capeCol||0x7a1818,roughness:.9,side:T.DoubleSide});const pm=new T.Mesh(new T.PlaneGeometry(.5,.95,1,3),R.capeMat);pm.position.y=-.475;pm.castShadow=true;cp.add(pm);R.cape=cp}
   if(c.flames){R.fl=[];[[0,.45,0,2.5],[0,.95,0,1.7],[.35,.1,0,1.3],[-.35,.1,0,1.3]].forEach(a=>{const fm=(c.flameCol!=null?softMat:flameMat0).clone();fm.color.setHex(c.flameCol!=null?c.flameCol:0xff8a40);const s=new T.Sprite(fm);s.position.set(a[0],a[1],a[2]);s.scale.set(a[3],a[3]*1.4,1);tor.add(s);R.fl.push(s)})}
   root.scale.setScalar(c.scale||1);scene.add(root);return R}
+
+/* ---------- signature boss designs ----------
+   The regular enemies keep their existing rigs. Each level boss gets a distinct
+   silhouette inspired by the four villain concepts: armoured king, frost wolf,
+   shadow dragon, and toxic crocodile. */
+function addBossVisual(R,kind){
+  const g=new T.Group();g.position.y=.05;R.root.add(g);R.creature=g;R.creatureParts={};
+  const mat=(c,metal=.15,rough=.55,em=0)=>new T.MeshStandardMaterial({color:c,metalness:metal,roughness:rough,emissive:em,emissiveIntensity:em?0.7:0});
+  const dark=mat(0x090b12,.35),steel=mat(0x555d70,.75,.3),red=mat(0x9d101b,.45,.35,0x4b0005),ice=mat(0x8795b5,.55,.3,0x163d9a),cyan=mat(0x31dfff,.25,.25,0x00bfff),black=mat(0x080b16,.2),green=mat(0x416c16,.25,.5,0x244900),lime=mat(0x9cff24,.2,.25,0x55aa00),bone=mat(0xc9c8bd,.05,.8);
+  const mesh=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+  const sph=(m,x,y,z,sx,sy,sz)=>mesh(new T.SphereGeometry(1,12,9),m,x,y,z,0,0,0).scale.set(sx,sy,sz);
+  const cone=(m,x,y,z,r,h,rx=0,rz=0)=>mesh(new T.ConeGeometry(r,h,7),m,x,y,z,rx,0,rz);
+  const box=(m,x,y,z,sx,sy,sz)=>{const o=mesh(new T.BoxGeometry(sx,sy,sz),m,x,y,z);return o};
+  const cyl=(m,x,y,z,r0,r1,h,rx=0,rz=0)=>mesh(new T.CylinderGeometry(r0,r1,h,9),m,x,y,z,rx,0,rz);
+  if(kind==='king'){
+    // Broad plated torso, crowned helmet, spiked shoulders and glowing crimson blade.
+    sph(dark,0,1.05,0,.43,.58,.27);box(red,0,1.28,-.02,.78,.22,.34);box(steel,0,1.08,-.02,.66,.12,.36);
+    sph(dark,0,1.78,-.02,.28,.3,.26);box(red,0,1.9,-.02,.48,.12,.34);
+    for(let side of [-1,1]){sph(steel,side*.48,1.42,0,.27,.2,.29);cone(red,side*.55,1.72,0,.13,.42,0,side*.5);cyl(dark,side*.2,.45,0,.13,.11,.55);}
+    cyl(steel,0,2.02,0,.25,.2,.12);for(let i=-2;i<=2;i++)cone(red,i*.09,2.25,0,.065,.42);
+    // Oversized red-black sword on the right side.
+    const blade=box(red,.68,1.08,-.28,.12,1.05,.045);blade.rotation.z=-.28;box(steel,.68,.55,-.28,.34,.07,.09);
+    sph(red,0,1.05,.29,.36,.48,.09);
+  }else if(kind==='wolf'){
+    // Low four-legged frost wolf with layered icy back spikes and a long muzzle.
+    sph(steel,0,.78,0,.72,.42,.38);sph(ice,0,1.02,-.2,.48,.34,.35);sph(steel,0,.94,-.48,.38,.3,.34);
+    sph(ice,0,1.02,-.78,.32,.22,.38);sph(steel,0,1.0,-1.02,.3,.16,.34);
+    for(let i=0;i<7;i++)cone(cyan,-.48+i*.16,1.45,.12,.105,.48,0,(i%2?-.16:.16));
+    for(let side of [-1,1]){cone(ice,side*.22,1.3,-.72,.12,.42,side*.25,side*.35);sph(cyan,side*.22,1.12,-.99,.07,.045,.035);
+      const leg=cyl(steel,side*.42,.38,-.02,.12,.085,.58);R.creatureParts['leg'+(side>0?'R':'L')]=leg;
+      const rear=cyl(ice,side*.42,.38,.43,.12,.085,.58);R.creatureParts['rear'+(side>0?'R':'L')]=rear;}
+    sph(steel,0,.76,.62,.19,.17,.65);for(let i=0;i<4;i++)cone(ice,-.15+i*.1,.52,-1.22,.045,.18,Math.PI,0);
+  }else if(kind==='dragon'){
+    // Winged black dragon with horned head, long tail and articulated membrane wings.
+    sph(black,0,.95,.05,.48,.4,.65);sph(black,0,1.12,-.58,.34,.3,.38);sph(red,0,1.03,-.91,.3,.17,.38);
+    for(let side of [-1,1]){cone(red,side*.2,1.48,-.52,.11,.42,side*.2,side*.35);sph(red,side*.12,.91,-1.15,.08,.07,.08);
+      const wing=new T.Group();wing.position.set(side*.28,1.25,.1);g.add(wing);const membrane=new T.Mesh(new T.PlaneGeometry(.95,1.0),new T.MeshStandardMaterial({color:0x39070e,side:T.DoubleSide,roughness:.8,emissive:0x5c0710,emissiveIntensity:.5}));membrane.position.set(side*.4,.15,.05);membrane.rotation.y=side*.35;wing.add(membrane);
+      for(let j=0;j<3;j++){const spar=mesh(new T.CylinderGeometry(.025,.045,.95-j*.18,6),red,side*(.22+j*.2),1.38-j*.08,.08,0,0,-side*.5);wing.add(spar)}R.creatureParts['wing'+(side>0?'R':'L')]=wing;
+      const leg=cyl(black,side*.34,.38,.2,.13,.09,.55);R.creatureParts['leg'+(side>0?'R':'L')]=leg;}
+    // tail segments and flame-like tail tip
+    for(let i=0;i<5;i++)sph(black,0,.78,.65+i*.22,.22-i*.025,.2-i*.02,.25);
+    cone(red,0,.8,1.72,.16,.42,Math.PI,0);
+    for(let i=0;i<5;i++)cone(red,-.3+i*.15,1.48,.38,.06,.28,0,(i-2)*.18);
+  }else if(kind==='croc'){
+    // Heavy toxic crocodile with armoured back, broad jaws, tail and neon-green dorsal plates.
+    sph(green,0,.68,.1,.62,.43,.72);sph(green,0,.82,-.55,.48,.32,.48);sph(green,0,.62,-1.0,.48,.16,.48);
+    sph(bone,0,.48,-.98,.43,.09,.4);sph(green,0,.72,-1.28,.36,.13,.28);
+    for(let i=0;i<8;i++){const z=.55-i*.2;cone(lime,0,1.12,z,.12,.35);}
+    for(let side of [-1,1]){const leg=cyl(green,side*.43,.32,-.42,.16,.11,.48);R.creatureParts['leg'+(side>0?'R':'L')]=leg;
+      const rear=cyl(green,side*.43,.32,.48,.16,.11,.48);R.creatureParts['rear'+(side>0?'R':'L')]=rear;
+      for(let i=0;i<3;i++)cone(bone,side*.2+i*.0,.5,-1.35+i*.2,.035,.13,Math.PI,0);}
+    for(let i=0;i<5;i++)sph(green,0,.62,.78+i*.22,.18-i*.02,.16-i*.02,.24);
+    cone(lime,0,.72,1.85,.12,.3,Math.PI,0);sph(lime, .2,.92,-.83,.055,.04,.035);sph(lime,-.2,.92,-.83,.055,.04,.035);
+  }
+  // Hide the humanoid base rig only for animal bosses. The king remains humanoid.
+  if(kind!=='king')R.body.visible=false;
+  return g;
+}
 const newState=()=>({prep:0,sp:0,ph:Math.random()*6,at:null,roll:null,hit:0,dead:0,face:0,combo:0});
 // pose targets are eased toward each frame so every blend between idle / run / swing looks fluid
 const damp=(o,x,y,z,k)=>{o.rotation.x+=(x-o.rotation.x)*k;o.rotation.y+=(y-o.rotation.y)*k;o.rotation.z+=(z-o.rotation.z)*k};
@@ -381,8 +439,10 @@ let level=1,wave=0,waves=3,waveWait=1.5,levelClear=false,transitioning=false,por
 function spawn(type,at){
   const D=TYPES[type],lm=1+(level-1)*(type==='boss'?.3:.22),dmm=1+(level-1)*.12,dd=df();
   const dark=plain(D.col,.9),hot=new T.MeshStandardMaterial({color:D.col,emissive:D.em,emissiveIntensity:.55,roughness:.8});
-  const sc=D.scale*(type==='boss'?1:rand(.95,1.1));
-  const rig=makeRig({armor:hot,trim:dark,skin:hot,demon:true,flames:true,flameCol:D.flameCol,eye:D.eye,horn:D.horn,scale:sc});
+  const bossKind=type==='boss'?(['king','wolf','dragon','croc','king'][(level-1)%5]):null;
+  const sc=type==='boss'?1.55:D.scale*rand(.95,1.1);
+  const rig=makeRig({armor:hot,trim:dark,skin:hot,demon:true,flames:type!=='boss',flameCol:D.flameCol,eye:D.eye,horn:D.horn,scale:sc});
+  if(type==='boss')addBossVisual(rig,bossKind);
   const pos=at?at.clone():new T.Vector3(rand(-28,28),0,rand(-18,2));pushOut(pos,.5);
   const e={rig,S:newState(),pos,hp:Math.round(D.hp*lm*dd.hp),max:Math.round(D.hp*lm*dd.hp),spd:D.spd*(1+Math.min(.3,(level-1)*.04))*dd.spd,dmg:Math.max(1,Math.round(D.dmg*dmm*dd.dmg)),rng:D.rng,type,T:D,sc,
     heavy:type==='brute'||type==='boss',boss:type==='boss',keep:D.keep||0,st:'idle',tm:0,cd:rand(1,3),dead:false,burn:0};
@@ -643,7 +703,15 @@ function updateFoes(dt,t){foes.forEach(e=>{const S=e.S,D=e.T;S.hit=Math.max(0,S.
   else if(e.st==='stagger'){if(e.tm<=0)e.st='chase'}
   foes.forEach(o=>{if(o!==e&&!o.dead){const q=e.pos.clone().sub(o.pos);q.y=0;const l=q.length();if(l<1.3&&l>.01){e.pos.addScaledVector(q.divideScalar(l),(1.3-l)*.5)}}});
   pushOut(e.pos,.5);e.pos.y+=(groundY(e.pos.x,e.pos.z)-e.pos.y)*Math.min(1,dt*10);if(e.st==='stagger')S.sp=0;
-  pose(e.rig,S,dt,t);if(e.flash>0){e.flash-=dt}});
+  pose(e.rig,S,dt,t);
+  if(e.rig.creature){const C=e.rig.creature,parts=e.rig.creatureParts||{};const moving=e.st==='chase'||e.st==='wind'||e.st==='strike';
+    C.position.y=.05+(moving?Math.abs(Math.sin(t*9))*.055:Math.sin(t*2)*.018);
+    if(e.type==='boss'&&e.rig.creature){const kind=['king','wolf','dragon','croc','king'][(level-1)%5];
+      if(kind==='dragon'){if(parts.wingL)parts.wingL.rotation.z=Math.sin(t*5)*.22+(e.st==='strike'?.5:0);if(parts.wingR)parts.wingR.rotation.z=-Math.sin(t*5)*.22-(e.st==='strike'?.5:0)}
+      if(kind==='wolf'||kind==='croc'){['legL','legR','rearL','rearR'].forEach((k,i)=>{if(parts[k])parts[k].rotation.x=Math.sin(t*9+i*Math.PI)*.32*(moving?1:.15)})}
+      if(kind==='king'){C.rotation.z=e.st==='strike'?.12:Math.sin(t*2)*.015}
+    }}
+  if(e.flash>0){e.flash-=dt}});
   for(let i=foes.length-1;i>=0;i--)if(foes[i].gone)foes.splice(i,1)}
 
 /* ---------- camera + loop ---------- */
