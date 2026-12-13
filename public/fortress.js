@@ -14,7 +14,7 @@ const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devic
 ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;ren.outputEncoding=T.sRGBEncoding;document.body.prepend(ren.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x0b0809);scene.fog=new T.FogExp2(0x0b0809,.03);
 const cam=new T.PerspectiveCamera(58,1,.1,320);
-const resize=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',resize);resize();
+const resize=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?76:58;cam.updateProjectionMatrix()};addEventListener('resize',resize);resize();
 const hemi=new T.HemisphereLight(0x8393b8,0x2a1d14,.75);scene.add(hemi);
 const moon=new T.DirectionalLight(0xa9bce6,.8);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);
 const sc=moon.shadow.camera;sc.left=sc.bottom=-24;sc.right=sc.top=24;sc.near=1;sc.far=110;scene.add(moon,moon.target);
@@ -228,7 +228,7 @@ function makeRig(c){
     const hand=new T.Group();hand.position.y=-.3;el.add(hand);hand.add(part(new T.SphereGeometry(.06,6,6),c.skin,0,0,0));R[n+'A']=sh;R[n+'F']=el;R[n+'H']=hand});
   if(c.sword){const g=new T.Group();g.add(part(new T.BoxGeometry(.05,.05,.06),plain(0x3a2a1a),0,0,0));g.add(part(new T.BoxGeometry(.22,.04,.05),c.trim,0,-.05,0));
     const bm=new T.MeshStandardMaterial({color:0xcfd8e6,roughness:.25,metalness:.9,emissive:0x2a4a7a,emissiveIntensity:.6});
-    g.add(part(new T.BoxGeometry(.06,1.05,.018),bm,0,-.6,0));g.rotation.x=-1.4;R.rH.add(g);R.sword=g;R.bladeMat=bm}
+    g.add(part(new T.BoxGeometry(.06,1.05,.018),bm,0,-.6,0));if(c.samurai){g.add(part(new T.BoxGeometry(.045,.22,.045),plain(0x2a1a10),0,.11,0));g.add(part(new T.SphereGeometry(.034,6,5),c.trim,0,.23,0))}g.rotation.x=-1.4;R.rH.add(g);R.sword=g;R.swordDefQ=g.quaternion.clone();R.samurai=!!c.samurai;R.bladeMat=bm}
   if(c.cape){const cp=new T.Group();cp.position.set(0,.55,.15);tor.add(cp);R.capeMat=new T.MeshStandardMaterial({color:c.capeCol||0x7a1818,roughness:.9,side:T.DoubleSide});const pm=new T.Mesh(new T.PlaneGeometry(.5,.95,1,3),R.capeMat);pm.position.y=-.475;pm.castShadow=true;cp.add(pm);R.cape=cp}
   if(c.flames){R.fl=[];[[0,.45,0,2.5],[0,.95,0,1.7],[.35,.1,0,1.3],[-.35,.1,0,1.3]].forEach(a=>{const fm=(c.flameCol!=null?softMat:flameMat0).clone();fm.color.setHex(c.flameCol!=null?c.flameCol:0xff8a40);const s=new T.Sprite(fm);s.position.set(a[0],a[1],a[2]);s.scale.set(a[3],a[3]*1.4,1);tor.add(s);R.fl.push(s)})}
   root.scale.setScalar(c.scale||1);scene.add(root);return R}
@@ -242,6 +242,52 @@ const THRUST=[READY,[1.2,.25,2.4,.5,.7,.05,-.45,.45],[1.5,-.08,1.45,.2,-.35,-.5,
 const DIAG=[READY,[2.3,.85,.7,.5,-.65,-.1,-.4,.35],[.85,-.6,.3,.3,.85,-.45,.8,-.55]];          // cut from high right to low left
 const BACK=[READY,SIDE[2],[1.3,1.4,.6,.3,-.25,-.1,-.3,.4]];                                                             // backhand cut returning the other way
 const STRIKES={0:KEYS,1:SIDE,2:THRUST,3:DIAG,4:BACK};
+/* ---------- samurai swordsmanship ----------
+   Every stance and cut is described by where the sword hand goes (in torso space), where the blade points, and how the body is set:
+   h = hand, b = blade direction, rl = blade roll, tw = torso twist, ln = lean forward, tl = side tilt,
+   hw = hip turn, cr = crouch, ft = front foot forward, sw = stance width.
+   Both hands hold the hilt (two small arm solvers), the hips turn, the knees bend and the feet stay on the ground. */
+const ZK=['hx','hy','hz','bx','by','bz','rl','tw','ln','tl','hw','cr','ft','sw'];
+const Z=(h,b,rl,tw,ln,tl,hw,cr,ft,sw)=>{const v=[h[0],h[1],h[2],b[0],b[1],b[2],rl,tw,ln,tl,hw,cr,ft,sw],o={};ZK.forEach((k,i)=>o[k]=v[i]);return o};
+const SZ={
+  idle: Z([.06,.0,-.34],[.05,-.6,-1],0,-.08,.05,0,.28,.05,.16,.15),                 // sword low and relaxed (gedan)
+  ready:Z([.07,.17,-.40],[-.1,.22,-1],0,-.22,.1,0,.42,.14,.34,.2),                    // blade levelled at the enemy (chudan), knees bent
+  guard:Z([.24,.82,-.16],[-.35,.92,-.3],.3,-.32,.05,.08,.38,.2,.24,.22),              // blade raised beside the head (hasso), also the block
+  // the five cuts: [wind-up, the cut, follow-through]
+  0:[Z([.04,1.0,-.04],[0,1,.45],0,-.1,-.16,0,.3,.08,.2,.18),Z([.05,.34,-.5],[0,-.3,-1],0,.08,.4,0,.22,.38,.78,.3),Z([.05,.14,-.46],[0,-.6,-1],0,.1,.36,0,.22,.34,.7,.3)],      // overhead cut
+  1:[Z([.42,.22,-.06],[.95,.05,.5],0,-.85,.06,-.1,.55,.18,.3,.28),Z([-.16,.26,-.46],[-.95,0,-.45],0,.85,.14,.1,.15,.34,.72,.34),Z([-.3,.3,-.28],[-1,.08,-.1],0,.98,.16,.12,.05,.3,.66,.34)],   // sweeping side cut
+  2:[Z([.24,.14,.0],[0,.05,-1],0,-.4,.06,0,.5,.3,.3,.2),Z([.07,.3,-.56],[0,.04,-1],0,.28,.34,0,.2,.44,.95,.3),Z([.07,.28,-.5],[0,.04,-1],0,.24,.3,0,.2,.4,.88,.3)],                      // lunging thrust
+  3:[Z([.4,.9,-.04],[.5,.85,.45],0,-.62,-.1,-.08,.55,.14,.28,.22),Z([-.12,.1,-.46],[-.55,-.68,-.7],0,.62,.4,.16,.12,.4,.78,.3),Z([-.28,-.04,-.38],[-.6,-.75,-.4],0,.72,.44,.18,.06,.36,.7,.3)],  // diagonal cut, high right to low left
+  4:[Z([-.28,.02,-.36],[-.7,-.5,-.65],0,.68,.3,.12,.05,.3,.4,.26),Z([.38,.86,-.22],[.55,.82,-.5],.2,-.62,.02,-.1,.55,.2,.62,.26),Z([.42,1.0,-.02],[.4,1,.2],.2,-.72,-.1,-.12,.6,.12,.44,.2)]}; // rising cut
+const _dn=new T.Vector3(0,-1,0),_q1=new T.Quaternion(),_qa=new T.Quaternion(),_qb=new T.Quaternion(),_qc=new T.Quaternion(),_qr=new T.Quaternion(),_m4=new T.Matrix4(),_v=new T.Vector3(),_Z={};
+const mixZ=(a,b,w,o)=>{for(let i=0;i<ZK.length;i++){const q=ZK[i];o[q]=a[q]+(b[q]-a[q])*w}return o};
+const copyZ=(a,o)=>{for(let i=0;i<ZK.length;i++)o[ZK[i]]=a[ZK[i]];return o};
+function arm2(sh,el,sign,target,k){                       // two-bone arm: put the hand where we want it
+  const L1=.32,L2=.3,Sp=sh.position,d=target.clone().sub(Sp);let dist=d.length()||.001;const u=d.divideScalar(dist);dist=Math.max(.05,Math.min(dist,L1+L2-.012));
+  const a=(L1*L1-L2*L2+dist*dist)/(2*dist),h=Math.sqrt(Math.max(0,L1*L1-a*a)),pole=new T.Vector3(sign*.7,-1,.25).normalize();pole.addScaledVector(u,-pole.dot(u)).normalize();
+  const E=Sp.clone().addScaledVector(u,a).addScaledVector(pole,h),hand=Sp.clone().addScaledVector(u,dist);
+  _q1.setFromUnitVectors(_dn,E.clone().sub(Sp).normalize());sh.quaternion.slerp(_q1,k);
+  const fd=hand.sub(E).normalize().applyQuaternion(_qc.copy(sh.quaternion).invert());_q1.setFromUnitVectors(_dn,fd);el.quaternion.slerp(_q1,k)}
+function samuraiPose(R,S,dt,t,walking,k){
+  const A=R.sam||(R.sam=Object.assign({},SZ.idle)),Tg=_Z;let ks=Math.min(1,dt*13);
+  if(S.at){const a=S.at,u=Math.min(1,a.t/a.dur),K=SZ[a.kind]||SZ[0];
+    if(u<.4)mixZ(SZ.ready,K[0],ease(u/.4),Tg);else if(u<.62)mixZ(K[0],K[1],easeOut((u-.4)/.22),Tg);else mixZ(K[1],K[2],ease((u-.62)/.38),Tg);ks=Math.min(1,dt*30)}
+  else if(S.guard)copyZ(SZ.guard,Tg);else if(S.ready)copyZ(SZ.ready,Tg);else{copyZ(SZ.idle,Tg);Tg.hy+=Math.sin(t*1.8)*.02;Tg.hx+=Math.sin(t*1.3)*.012}
+  for(let i=0;i<ZK.length;i++){const q=ZK[i];A[q]+=(Tg[q]-A[q])*ks}
+  const kk=Math.min(1,dt*22);
+  R.hips.rotation.y+=(A.hw-R.hips.rotation.y)*kk;damp(R.tor,A.ln,A.tw,A.tl,kk);damp(R.head,-A.ln*.5,-(A.tw+A.hw)*.55,0,k);
+  if(!walking){                                           // wide stance, bent knees, hips turned: right foot leads
+    const f=A.ft,c=A.cr,w=A.sw;R.hips.position.y=.95-c;
+    damp(R.rT,.2+f*.78+c*1.0,0,w,kk);damp(R.lT,-(.08+f*.42)+c*1.0,0,-w*.9,kk);damp(R.rS,-(.32+c*1.9+f*.25),0,0,kk);damp(R.lS,-(.18+c*1.7+f*.1),0,0,kk);
+    R.root.updateMatrixWorld(true);_m4.copy(R.body.matrixWorld).invert();let lo=1e9;
+    [R.rS,R.lS].forEach(sh=>{_v.set(0,-.52,0).applyMatrix4(sh.matrixWorld).applyMatrix4(_m4);lo=Math.min(lo,_v.y)});
+    R.hips.position.y=.95-c-lo}                                     // keep the feet on the floor whatever the crouch
+  R.root.updateMatrixWorld(true);
+  arm2(R.rA,R.rF,1,_v.set(A.hx,A.hy,A.hz),kk);R.rA.updateMatrixWorld(true);                  // sword hand
+  R.tor.getWorldQuaternion(_qa);_qb.setFromUnitVectors(_dn,_v.set(A.bx,A.by,A.bz).normalize());if(A.rl)_qb.multiply(_qr.setFromAxisAngle(_dn,A.rl));_qb.premultiply(_qa);
+  R.rH.getWorldQuaternion(_qc);_qc.invert().multiply(_qb);R.sword.quaternion.slerp(_qc,kk);R.sword.updateMatrixWorld(true);   // where the blade points
+  _v.set(0,.13,0);R.sword.localToWorld(_v);R.tor.worldToLocal(_v);arm2(R.lA,R.lF,-1,_v,kk)}  // the other hand grips the hilt
+function samuraiRelax(R,k){R.sword.quaternion.slerp(R.swordDefQ,k);R.hips.rotation.y*=.8}
 function pose(R,S,dt,t){
   const k=Math.min(1,dt*16),sp=S.sp,gait=sp>.04;S.ph+=dt*(5+sp*7)*(gait?1:0);const p=S.ph,sn=Math.sin(p),cs=Math.cos(p);
   let rAx=0,rAz=.05,rF=.25+sp*.5,lAx=0,lFx=.25+sp*.5,tY=0,tX=-.18*sp,rT=sn*sp*.95,lT=-sn*sp*.95,rS=-(.1+Math.max(0,cs)*1.1)*sp,lS=-(.1+Math.max(0,-cs)*1.1)*sp,hipY=.95-Math.abs(sn)*.06*sp,bodyX=0,hx=0;
@@ -257,9 +303,13 @@ function pose(R,S,dt,t){
   if(S.prep){const u=S.prep;rAx=lerp(rAx,2.6,u);lAx=lerp(lAx,2.4,u);rF=.5;lFx=.5;tX=.25*u}                                                       // enemy wind-up: both arms overhead
   if(S.hit>0){tX=.5;rAx=.8;lAx=.8;hx=.35;kf=Math.min(1,dt*30)}
   if(S.lean)bodyX=S.lean;
+  const sam=R.samurai&&!S.roll&&!(S.dead>0)&&!(S.hit>0)&&!S.lean&&!S.prep&&(S.at||S.guard||S.ready||!gait);
+  if(sam){R.hips.position.y=hipY;const walking=gait&&!S.at;if(walking){damp(R.rT,rT,0,-.04,kf);damp(R.lT,lT,0,.04,kf);damp(R.rS,rS,0,0,kf);damp(R.lS,lS,0,0,kf)}samuraiPose(R,S,dt,t,walking,k)}
+  else{
   R.hips.position.y=hipY;
   damp(R.rT,rT,0,-.04,kf);damp(R.lT,lT,0,.04,kf);damp(R.rS,rS,0,0,kf);damp(R.lS,lS,0,0,kf);
   damp(R.tor,tX,tY,0,kf);damp(R.rA,rAx,0,rAz,kf);damp(R.lA,lAx,0,-.05,kf);damp(R.rF,rF,0,0,kf);damp(R.lF,lFx,0,0,kf);damp(R.head,hx-tX*.5,-tY*.5,0,k);
+  if(R.samurai)samuraiRelax(R,k)}
   if(R.cape){R.cape.rotation.x+=(-(.12+sp*.7+(S.at?.4:0)+Math.sin(t*3)*.05)-R.cape.rotation.x)*.2}
   // roll / death overrides
   if(S.roll){const u=S.roll.t/S.roll.dur;const th=-u*Math.PI*2;R.body.rotation.x=th;R.body.position.set(0,.95-.95*Math.cos(th)-.35,-.95*Math.sin(th));R.rT.rotation.x=1.6;R.lT.rotation.x=1.6;R.rS.rotation.x=-2;R.lS.rotation.x=-2;R.tor.rotation.x=-.9;R.rA.rotation.x=1.4;R.lA.rotation.x=1.4}
@@ -290,10 +340,10 @@ const DESIGNS=[
  {id:'crimson',name:'Blood Reaver',armor:0x3a0e10,trim:0xc0302a,skin:0x9a7a6a,cape:0x180404,plume:0xff3a2a,blade:0xa01818,bladeCol:0xd8b0b0,scale:1.12,mt:.75}];
 let DES=DESIGNS[0];
 const hm={armor:plain(DES.armor,.35,.85),trim:plain(DES.trim,.4,.8),skin:plain(DES.skin,.8)};
-const hero=makeRig({armor:hm.armor,trim:hm.trim,skin:hm.skin,sword:true,cape:true,scale:DES.scale,capeCol:DES.cape,plume:DES.plume});
+const hero=makeRig({armor:hm.armor,trim:hm.trim,skin:hm.skin,samurai:true,sword:true,cape:true,scale:DES.scale,capeCol:DES.cape,plume:DES.plume});
 /* saved settings + difficulty table */
 const SETK='fortress-settings-v1';
-const DEFSET={fs:'on',diff:'normal',char:'knight',hand:'right',bstyle:'ring',jmode:'fixed',bsize:1,bop:1,pos:{}};
+const DEFSET={fsauto:'off',diff:'normal',char:'knight',hand:'right',bstyle:'ring',jmode:'fixed',bsize:1,bop:1,pos:{}};
 const settings=(()=>{let s={};try{s=JSON.parse(localStorage.getItem(SETK))||{}}catch(e){}const o=Object.assign({},DEFSET,s);if(!o.pos||typeof o.pos!=='object')o.pos={};return o})();
 const DIFF={easy:{hp:.7,dmg:.55,spd:.88,cnt:.7,souls:.8},normal:{hp:1,dmg:1,spd:1,cnt:1,souls:1},hard:{hp:1.45,dmg:1.5,spd:1.12,cnt:1.3,souls:1.3}};
 const df=()=>DIFF[settings.diff]||DIFF.normal;
@@ -613,7 +663,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(paused){r
   else ph.style.display='none';
   const tgt=P.pos.clone();tgt.y+=1.6+P.fh*.8;let cy=yaw;
   if(P.lock&&!P.lock.dead){const d=P.lock.pos.clone().sub(P.pos);const want=heading(d.x,d.z);yaw+=adiff(yaw,want)*Math.min(1,dt*4);cy=yaw}
-  const D=6.2,hgt=Math.sin(pitch)*D+1.2,hor=Math.cos(pitch)*D;cp.set(tgt.x+Math.sin(cy)*hor,tgt.y+hgt-1.2,tgt.z+Math.cos(cy)*hor);
+  const D=cam.aspect<1?8.6:6.2,hgt=Math.sin(pitch)*D+1.2,hor=Math.cos(pitch)*D;cp.set(tgt.x+Math.sin(cy)*hor,tgt.y+hgt-1.2,tgt.z+Math.cos(cy)*hor);
   cp.x=clamp(cp.x,-38,38);cp.z=clamp(cp.z,-38,38);cp.y=Math.max(cp.y,.8);cam.position.lerp(cp,Math.min(1,dt*9));
   if(shake>.003){cam.position.x+=rand(-1,1)*shake;cam.position.y+=rand(-1,1)*shake*.6;shake*=Math.pow(.02,dt)}
   cam.lookAt(tgt);
@@ -704,8 +754,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&!
 const FSE=document.documentElement,canFS=!!(FSE.requestFullscreen||FSE.webkitRequestFullscreen);
 const inFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-async function goFS(){try{await (FSE.requestFullscreen||FSE.webkitRequestFullscreen).call(FSE,{navigationUI:'hide'})}catch(e){}try{await screen.orientation.lock('landscape')}catch(e){}}
-function exitFS(){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}try{screen.orientation.unlock()}catch(e){}}
+async function goFS(){try{await (FSE.requestFullscreen||FSE.webkitRequestFullscreen).call(FSE,{navigationUI:'hide'})}catch(e){}}   // fullscreen only when YOU ask for it; we never lock the screen's rotation
+function exitFS(){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
 function toggleFS(){
   if(inFS()){exitFS();return}
   if(canFS){goFS();return}
@@ -715,15 +765,17 @@ function toggleFS(){
 if(isApp())$('bFS').style.display='none';
 bind('bFS',toggleFS);
 let fsTried=false;
-addEventListener('pointerup',e=>{if(fsTried||e.pointerType==='mouse'||settings.fs==='off'||!canFS||inFS()||isApp())return;fsTried=true;goFS()});
+addEventListener('pointerup',e=>{if(fsTried||e.pointerType==='mouse'||settings.fsauto!=='on'||!canFS||inFS()||isApp())return;fsTried=true;goFS()});
 // asked to turn the phone: pause until it is landscape again
-const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)');
-const onRot=()=>{if(portrait.matches)setPaused(true);else if($('menu').style.display!=='flex'&&!editing)setPaused(false)};
-(portrait.addEventListener?portrait.addEventListener('change',onRot):portrait.addListener(onRot));onRot();
+// portrait is fine: the game never pauses or blocks the screen when you hold the phone upright. A small tip (once) suggests landscape.
+const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)');let tipDone=false,tipT=0;
+function rotTip(){if(tipDone||!portrait.matches)return;const d=$('rotTip');if(!d)return;tipDone=true;d.style.display='flex';clearTimeout(tipT);tipT=setTimeout(()=>{d.style.display='none'},7000)}
+if($('rotTipX'))bind('rotTipX',()=>{$('rotTip').style.display='none'});
+(portrait.addEventListener?portrait.addEventListener('change',rotTip):portrait.addListener(rotTip));setTimeout(rotTip,1800);
 
 /* ---------- go! ---------- */
 applySettings();const sv=loadSave();P.souls=sv.souls|0;startLevel(Math.max(1,sv.level|0));
 requestAnimationFrame(t=>{last=t;frame(t)});
-window.fortress={P,foes,hero,cam,spawn,scene,get yaw(){return yaw},set yaw(v){yaw=v},key,startAttack,roll,startLevel,completeLevel,nextWave,castPower,toggleFly,get level(){return level},get powers(){return [...powers]},
+window.fortress={pose,newState,P,foes,hero,cam,spawn,scene,get yaw(){return yaw},set yaw(v){yaw=v},key,startAttack,roll,startLevel,completeLevel,nextWave,castPower,toggleFly,get level(){return level},get powers(){return [...powers]},
   hurtPlayer,reset(){newGame()}};
 })();
