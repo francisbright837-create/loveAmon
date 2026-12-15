@@ -226,6 +226,60 @@ function makeRig(c){
     const sh=new T.Group();sh.position.set(s*.3,.5,0);tor.add(sh);sh.add(limb(.32,.07,.06,c.armor));
     const el=new T.Group();el.position.y=-.32;sh.add(el);el.add(limb(.3,.06,.05,c.armor));
     const hand=new T.Group();hand.position.y=-.3;el.add(hand);hand.add(part(new T.SphereGeometry(.06,6,6),c.skin,0,0,0));R[n+'A']=sh;R[n+'F']=el;R[n+'H']=hand});
+  /* ---------- anime armour/detail pass ----------
+     Adds layered silhouettes and readable face details without changing the
+     existing rig joints, hit boxes, movement, or combat state machine. */
+  const detailRoot=new T.Group();tor.add(detailRoot);R.detailRoot=detailRoot;
+  const detailMat=(color,metal=.35,rough=.38,emissive=0)=>new T.MeshStandardMaterial({color,metalness:metal,roughness:rough,emissive,emissiveIntensity:emissive?1.15:0});
+  const accent=detailMat(c.demon?0x8d1824:(c.trim&&c.trim.color?c.trim.color.getHex():0xc9a45c),.72,.28,c.demon?0x350008:0x17100a);
+  const bright=detailMat(c.eye||0xffd47a,.2,.2,c.eye||0xffd47a);
+  const darkPlate=detailMat(c.demon?0x10101b:0x252a36,.62,.3);
+  const detailMesh=(parent,geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;parent.add(o);return o};
+  // layered chest cuirass, central crest and segmented waist armour
+  detailMesh(tor,new T.SphereGeometry(1,18,12),darkPlate,0,.31,-.155,.05,0,0).scale.set(.255,.285,.105);
+  detailMesh(tor,new T.BoxGeometry(.22,.31,.045),accent,0,.34,-.255,0,0,0);
+  detailMesh(tor,new T.OctahedronGeometry(.075,1),bright,0,.39,-.29,0,0,0);
+  for(const side of [-1,1]){
+    const pa=detailMesh(tor,new T.SphereGeometry(1,12,9),accent,side*.31,.49,-.015,0,0,side*-.16);pa.scale.set(.17,.12,.22);
+    const br=detailMesh(tor,new T.BoxGeometry(.12,.22,.07),darkPlate,side*.18,.015,-.16,0,0,side*-.12);br.position.y=.015;
+    detailMesh(hips,new T.BoxGeometry(.16,.24,.31),accent,side*.19,-.07,-.015,0,0,side*-.12);
+    detailMesh(R[side>0?'rS':'lS'],new T.SphereGeometry(1,12,9),accent,0,-.13,-.015,0,0,0).scale.set(.105,.19,.12);
+    detailMesh(R[side>0?'rF':'lF'],new T.BoxGeometry(.13,.17,.11),darkPlate,0,-.17,-.015,0,0,0);
+    detailMesh(R[side>0?'rT':'lT'],new T.BoxGeometry(.16,.2,.12),darkPlate,0,-.19,-.015,0,0,0);
+  }
+  // expressive anime eyes / visor and distinctive head silhouette
+  if(c.demon){
+    for(const side of [-1,1]){
+      const eye=detailMesh(head,new T.SphereGeometry(1,12,8),bright,side*.052,.005,-.112,0,0,side*-.12);eye.scale.set(.035,.022,.018);
+      const brow=detailMesh(head,new T.BoxGeometry(.09,.025,.035),darkPlate,side*.052,.045,-.115,0,0,side*-.18);
+      detailMesh(head,new T.ConeGeometry(.035,.13,7),accent,side*.12,-.045,-.08,Math.PI,0,side*.2);
+    }
+  }else{
+    // angular anime helmet brow, cheek guards and crest for the player knight
+    detailMesh(head,new T.BoxGeometry(.28,.055,.08),accent,0,.085,-.075,0,0,0);
+    for(const side of [-1,1])detailMesh(head,new T.ConeGeometry(.055,.19,7),darkPlate,side*.14,-.055,-.025,0,0,side*-.22);
+    const visor=detailMesh(head,new T.BoxGeometry(.19,.035,.025),bright,0,.015,-.135,0,0,0);
+    visor.material=bright;
+  }
+  // articulated-looking knee and boot plates; attached to the existing moving limbs
+  for(const side of [-1,1]){
+    const leg=R[side>0?'rT':'lT'];
+    detailMesh(leg,new T.SphereGeometry(1,12,9),accent,0,-.36,-.015,0,0,0).scale.set(.105,.12,.13);
+    const foot=detailMesh(R[side>0?'rS':'lS'],new T.BoxGeometry(.17,.11,.22),darkPlate,0,-.42,-.035,0,0,0);
+    foot.position.z=-.035;
+  }
+  if(c.demon){
+    // jagged shoulder fins and spine runes make ordinary enemies distinct at a distance
+    for(const side of [-1,1]){
+      const spike=detailMesh(tor,new T.ConeGeometry(.075,.28,7),accent,side*.43,.61,0,0,0,side*-.42);
+      spike.rotation.z=side*-.55;
+    }
+    for(let i=0;i<3;i++)detailMesh(tor,new T.ConeGeometry(.045,.16,6),darkPlate,-.12+i*.12,.68,.08,0,0,0);
+  }
+  if(c.cape&&R.cape){
+    // extra narrow cloth strips give the cape a layered anime silhouette
+    for(const side of [-1,1])detailMesh(R.cape,new T.PlaneGeometry(.16,.72,2,4),accent,side*.17,-.48,-.012,0,0,side*-.08);
+  }
   if(c.sword){const g=new T.Group();g.add(part(new T.BoxGeometry(.05,.05,.06),plain(0x3a2a1a),0,0,0));g.add(part(new T.BoxGeometry(.22,.04,.05),c.trim,0,-.05,0));
     const bm=new T.MeshStandardMaterial({color:0xcfd8e6,roughness:.25,metalness:.9,emissive:0x2a4a7a,emissiveIntensity:.6});
     g.add(part(new T.BoxGeometry(.06,1.05,.018),bm,0,-.6,0));if(c.samurai){g.add(part(new T.BoxGeometry(.045,.22,.045),plain(0x2a1a10),0,.11,0));g.add(part(new T.SphereGeometry(.034,6,5),c.trim,0,.23,0))}g.rotation.x=-1.4;R.rH.add(g);R.sword=g;R.swordDefQ=g.quaternion.clone();R.samurai=!!c.samurai;R.bladeMat=bm}
@@ -285,6 +339,42 @@ function addBossVisual(R,kind){
       for(let i=0;i<3;i++)cone(bone,side*.2+i*.0,.5,-1.35+i*.2,.035,.13,Math.PI,0);}
     for(let i=0;i<5;i++)sph(green,0,.62,.78+i*.22,.18-i*.02,.16-i*.02,.24);
     cone(lime,0,.72,1.85,.12,.3,Math.PI,0);sph(lime, .2,.92,-.83,.055,.04,.035);sph(lime,-.2,.92,-.83,.055,.04,.035);
+  }
+  // Anime boss finishing details: glowing pupils, layered plates, spikes and markings.
+  const bossGlow=kind==='wolf'?cyan:(kind==='croc'?lime:red);
+  const bossTrim=kind==='wolf'?ice:(kind==='croc'?bone:steel);
+  const eyePair=(z,y,x)=>[-1,1].forEach(side=>{
+    const e=mesh(new T.SphereGeometry(.075,14,10),bossGlow,side*x,y,z);e.scale.set(1,.62,.45);
+    const pupil=mesh(new T.SphereGeometry(.025,10,8),black,side*x,y,z-.035);pupil.scale.set(1,1,.5);
+  });
+  if(kind==='king'){
+    // layered crown, cheek guards, engraved breastplate and luminous eye slits
+    for(let i=-2;i<=2;i++)cone(steel,i*.105,2.27,-.01,.045,.22,0,i*.08);
+    eyePair(-.275,1.79,.105);
+    box(red,0,1.25,-.205,.28,.32,.045);
+    for(let side of [-1,1]){cone(steel,side*.39,1.56,-.02,.09,.3,0,side*.5);sph(red,side*.34,1.13,-.205,.055,.055,.025)}
+  }else if(kind==='wolf'){
+    eyePair(-1.09,1.14,.22);
+    for(let side of [-1,1]){
+      for(let i=0;i<4;i++)cone(cyan,side*(.35+i*.045),1.12-i*.13,.15+i*.16,.045,.24,0,side*.45);
+      sph(bone,side*.12,.48,-1.28,.035,.035,.12);
+    }
+    for(let i=0;i<5;i++)sph(ice,-.35+i*.17,1.18,.22,.11,.13,.18);
+  }else if(kind==='dragon'){
+    eyePair(-.91,1.13,.13);
+    for(let side of [-1,1]){
+      cone(steel,side*.28,1.48,-.48,.075,.36,side*.15,side*.48);
+      for(let i=0;i<4;i++)cone(red,side*(.25+i*.12),1.02,.45+i*.16,.055,.24,0,side*.5);
+      const shoulder=sph(steel,side*.39,1.02,.02,.17,.2,.2);
+    }
+    sph(red,0,1.12,-.93,.11,.07,.04);
+  }else if(kind==='croc'){
+    eyePair(-.91,.94,.21);
+    for(let side of [-1,1]){
+      for(let i=0;i<5;i++)cone(bone,side*(.25+i*.035),.55,-1.28+i*.13,.035,.12,Math.PI,side*.12);
+      sph(lime,side*.43,.87,-.47,.06,.055,.06);
+    }
+    for(let i=0;i<6;i++)cone(green,-.42+i*.17,1.08,.5-i*.18,.075,.2,0,0);
   }
   // Hide the humanoid base rig only for animal bosses. The king remains humanoid.
   if(kind!=='king')R.body.visible=false;
@@ -441,7 +531,8 @@ function spawn(type,at){
   const dark=plain(D.col,.9),hot=new T.MeshStandardMaterial({color:D.col,emissive:D.em,emissiveIntensity:.55,roughness:.8});
   const bossKind=type==='boss'?(['king','wolf','dragon','croc','king'][(level-1)%5]):null;
   const sc=type==='boss'?1.55:D.scale*rand(.95,1.1);
-  const rig=makeRig({armor:hot,trim:dark,skin:hot,demon:true,flames:type!=='boss',flameCol:D.flameCol,eye:D.eye,horn:D.horn,scale:sc});
+  const rig=makeRig({armor:hot,trim:dark,skin:hot,demon:true,flames:type!=='boss',flameCol:D.flameCol,eye:D.eye,horn:D.horn,scale:sc,
+    cape:type==='brute',capeCol:type==='caster'?0x35105c:0x541018});
   if(type==='boss')addBossVisual(rig,bossKind);
   const pos=at?at.clone():new T.Vector3(rand(-28,28),0,rand(-18,2));pushOut(pos,.5);
   const e={rig,S:newState(),pos,hp:Math.round(D.hp*lm*dd.hp),max:Math.round(D.hp*lm*dd.hp),spd:D.spd*(1+Math.min(.3,(level-1)*.04))*dd.spd,dmg:Math.max(1,Math.round(D.dmg*dmm*dd.dmg)),rng:D.rng,type,T:D,sc,
