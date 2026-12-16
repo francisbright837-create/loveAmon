@@ -530,6 +530,8 @@
   <style id="dark-blue-theme">
     /* dark blue app background; white text on the background, dark text inside white cards */
     html, body { background: #0a2a66 !important; color: #fff; }
+    #splash { animation: splashOut .4s ease 1.6s forwards; }
+    @keyframes splashOut { to { opacity: 0; visibility: hidden; } }
     .profile-card, .conversation-item, .search-result-item, .comment-item, .friend-row, .chat-doc, .chat-loc,
     #search-results, #chat-screen, #chat-messages, #emoji-panel, #video-detail-screen, .w3panel, #look-panel, #world-loc-panel,
     #attach-menu, .attach-opt, .msg-box,
@@ -537,7 +539,7 @@
   </style>
 </head>
 <body>
-<div id="splash" style="pointer-events:none;position:fixed;inset:0;z-index:99999;background:#0a2a66;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Arial,sans-serif;transition:opacity .4s"><div style="font-size:42px">💕</div><div style="font-size:26px;font-weight:700;margin-top:8px">LoveConnect</div><div style="opacity:.8;margin-top:10px">Loading…</div></div><script>setTimeout(function(){var s=document.getElementById("splash");if(s){s.style.opacity=0;s.style.pointerEvents="none";setTimeout(function(){s.remove()},450)}},1800);</script>
+<div id="splash" style="pointer-events:none;position:fixed;inset:0;z-index:99999;background:#0a2a66;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Arial,sans-serif;transition:opacity .4s"><div style="font-size:42px">💕</div><div style="font-size:26px;font-weight:700;margin-top:8px">LoveConnect</div><div style="opacity:.8;margin-top:10px">Loading…</div></div>
 
 <header>
   <h1>LoveConnect</h1>
@@ -684,57 +686,6 @@
         <button onclick="sendWorldChat()">Send</button>
       </div>
       <button id="world-chat-toggle" onclick="showWorldBar(true)" aria-label="Show chat">💬</button>
-      <script>
-        function toggleWorldEmotes(){ document.getElementById('world-emote-menu').classList.toggle('open'); }
-        function showWorldBar(show){
-          document.getElementById('world-bar').style.display = show ? 'flex' : 'none';
-          document.getElementById('world-chat-toggle').style.display = show ? 'none' : 'block';
-          document.getElementById('world-emote-menu').classList.remove('open');
-          if (show) { var i = document.getElementById('world-chat-input'); if (i) i.focus(); }
-        }
-        // touching the game hides the message bar (capture phase, so it works even if the game handles the touch itself)
-        function hideBarOnTouch(){
-          var i = document.getElementById('world-chat-input'); if (i) i.blur();
-          showWorldBar(false);
-        }
-        var stage = document.getElementById('world-stage');
-        // listen at the very top of the page, before anything else can swallow the touch; only touches on the game itself count
-        ['pointerdown', 'touchstart', 'mousedown'].forEach(function(t){
-          window.addEventListener(t, function(e){
-            if (e.target && e.target.id === 'world-canvas' && document.getElementById('world-screen').style.display !== 'none') hideBarOnTouch();
-          }, { capture: true, passive: true });
-        });
-
-        // while the keyboard is open: fit the World to the visible area (so the character stays in view) and hide the top buttons
-        (function(){
-          var vv = window.visualViewport, ws = document.getElementById('world-screen'), top = document.getElementById('world-topbar');
-          if (!vv) return;
-          var fitted = false;
-          function fit(){
-            if (getComputedStyle(ws).display === 'none') return;
-            var keyboard = window.innerHeight - vv.height > 120;
-            if (keyboard) {
-              ws.style.top = vv.offsetTop + 'px'; ws.style.bottom = 'auto'; ws.style.height = vv.height + 'px';
-              top.style.display = 'none'; fitted = true;
-              window.scrollTo(0, 0);
-              window.dispatchEvent(new Event('resize'));       // lets the game redraw to the smaller area
-            } else if (fitted) {
-              ws.style.top = '0'; ws.style.bottom = '0'; ws.style.height = '';
-              top.style.display = ''; fitted = false;
-              window.dispatchEvent(new Event('resize'));
-            }
-          }
-          vv.addEventListener('resize', fit);
-          vv.addEventListener('scroll', fit);
-        })();
-        // every time the World is opened again, start with the bar visible
-        new MutationObserver(function(){
-          var w = document.getElementById('world-screen');
-          if (w.style.display !== 'none') return;
-          document.getElementById('world-bar').style.display = 'flex';
-          document.getElementById('world-chat-toggle').style.display = 'none';
-        }).observe(document.getElementById('world-screen'), { attributes: true, attributeFilter: ['style'] });
-      </script>
     </div>
 
     
@@ -969,6 +920,6 @@
 <script src="extras.js?v=9"></script>
 <script src="ai-feed.js?v=1"></script>
 <script src="ai-companion.js?v=5"></script>
-<script>window.addEventListener("load",function(){var s=document.getElementById("splash");if(s){s.style.opacity=0;setTimeout(function(){s.remove()},450)}});setTimeout(function(){var s=document.getElementById("splash");if(s)s.remove()},12000);</script>
+<script src="world-bar.js?v=1"></script>
 </body>
 </html>
