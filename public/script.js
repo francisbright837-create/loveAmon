@@ -1837,6 +1837,8 @@ const WORLD_WALK_SPEED = 230;    // world units per second
 const WORLD_CAR_SPEED = 560;
 
 // where each "go to" button drops you
+// if blantyre-map.js did not load (file missing on the server), start with an empty map instead of crashing the whole app
+window.BLANTYRE = window.BLANTYRE || { box: [0, 0, 4800, 4800], roads: [], buildings: [], cars: [], trees: [], places: { plaza: [2400, 2400], park: [2400, 2400], cafe: [2400, 2400], beach: [2400, 2400], houses: [2400, 2400] } };
 const WORLD_PLACES = Object.fromEntries(Object.entries(BLANTYRE.places).map(([k, p]) => [k, { x: p[0], y: p[1] }]));
 
 let worldRoom = 'town';
