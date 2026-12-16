@@ -891,55 +891,37 @@ async function toggleFollow(userId) {
 // ==================== VIDEO COMMENTS PANEL ====================
 
 async function openVideoDetail(videoId) {
-  currentVideoId = videoId;
-  hideAllScreens();
-  document.getElementById('video-detail-screen').style.display = 'block';
+  currentVideoId = videoId;                       // the comments slide up over the page you are on (nothing else is hidden)
+  document.getElementById('video-detail-screen').style.display = 'flex';
   await loadVideoDetail(videoId);
 }
 
 function closeVideoDetail() {
   document.getElementById('video-detail-screen').style.display = 'none';
   currentVideoId = null;
-  const backToAi = window.aiReturn; window.aiReturn = false;
-  showTab(backToAi ? 'ai' : 'videos');
+  window.aiReturn = false;
 }
 
 async function loadVideoDetail(videoId) {
-  const content = document.getElementById('video-detail-content');
   const commentsList = document.getElementById('video-comments-list');
-  content.innerHTML = '<p>Loading...</p>';
-  commentsList.innerHTML = '';
+  const title = document.getElementById('video-detail-title');
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  commentsList.innerHTML = '<p style="color:#888;">Loading...</p>';
 
   try {
-    const res = await fetch(API_URL + '/videos/' + videoId, {
-      headers: { 'Authorization': 'Bearer ' + token }
-    });
+    const res = await fetch(API_URL + '/videos/' + videoId, { headers: { 'Authorization': 'Bearer ' + token } });
     if (handleAuthFailure(res.status)) return;
     const video = await res.json();
-    if (!res.ok) throw new Error(video.message || 'Failed to load video');
+    if (!res.ok) throw new Error(video.message || 'Failed to load comments');
 
-    const liked = video.likes?.includes(currentUser.id);
-
-    content.innerHTML = `
-      <p onclick="openVideoDetailAuthor('${video.user?._id}')" style="cursor:pointer;"><strong>${video.user?.name || 'Unknown'}</strong></p>
-      <video src="${video.url}" controls crossorigin="anonymous" style="width:100%; border-radius:8px;"></video>
-      ${video.caption ? `<p style="margin-top:8px;">${video.caption}</p>` : ''}
-      <p style="font-size:13px; color:#888;">👁️ ${video.views || 0} views</p>
-      <button onclick="likeVideoDetail('${video._id}')" style="background:${liked ? '#ff4d8d' : '#eee'}; color:${liked ? 'white' : '#333'}; margin-top:10px;">${liked ? '❤️' : '🤍'} ${video.likes?.length || 0} Likes</button>
-    `;
-
-    if (!video.comments || !video.comments.length) {
-      commentsList.innerHTML = '<p style="color:#888;">No comments yet. Be the first!</p>';
-    } else {
-      commentsList.innerHTML = video.comments.map(c => `
-        <div class="comment-item">
-          <strong>${c.user?.name || 'Someone'}:</strong> ${c.text}
-        </div>
-      `).join('');
-    }
-
+    const n = (video.comments || []).length;
+    title.textContent = n + (n === 1 ? ' comment' : ' comments');
+    commentsList.innerHTML = n ? video.comments.map(c => `
+      <div class="comment-item"><strong>${esc(c.user?.name || 'Someone')}:</strong> ${esc(c.text)}</div>
+    `).join('') : '<p style="color:#888;">No comments yet. Be the first!</p>';
+    commentsList.scrollTop = commentsList.scrollHeight;
   } catch (err) {
-    content.innerHTML = '<p>Could not load video.</p>';
+    commentsList.innerHTML = '<p>Could not load comments.</p>';
   }
 }
 
@@ -2045,6 +2027,23 @@ function fitWorldCanvas() {
 window.addEventListener('resize', () => { if (isWorldOpen()) fitWorldCanvas(); });
 
 // ---------- places, cars ----------
+
+function toggleWorldLocations() {
+  const old = document.getElementById('world-loc-panel');
+  if (old) { old.remove(); return; }
+  const p = document.createElement('div');
+  p.id = 'world-loc-panel';
+  p.style.cssText = 'position:absolute;top:60px;left:50%;transform:translateX(-50%);width:min(92vw,320px);max-height:70vh;overflow-y:auto;background:#fff;color:#222;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:6;padding:10px;text-align:left;';
+  p.innerHTML = '<div style="font-weight:700;padding:4px 8px 8px;">📍 Where do you want to go?</div>';
+  [['plaza', '🏙️', 'Blantyre (centre)'], ['park', '🍕', 'Chichiri'], ['cafe', '☕', 'Café'], ['beach', '🛍️', 'Limbe'], ['houses', '🏠', 'Houses (for sale)']].forEach(([key, icon, name]) => {
+    const b = document.createElement('button');
+    b.textContent = icon + '  ' + name;
+    b.style.cssText = 'display:block;width:100%;max-width:none;margin:5px 0;padding:12px;text-align:left;background:#f3f4f8;color:#222;border:0;border-radius:10px;font-size:16px;';
+    b.onclick = () => { p.remove(); goToPlace(key); };
+    p.appendChild(b);
+  });
+  document.getElementById('world-stage').appendChild(p);
+}
 
 function goToPlace(key) {
   const me = worldUsers[currentUser.id];
