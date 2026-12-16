@@ -230,11 +230,14 @@ function makeRig(c){
      Adds layered silhouettes and readable face details without changing the
      existing rig joints, hit boxes, movement, or combat state machine. */
   const detailRoot=new T.Group();tor.add(detailRoot);R.detailRoot=detailRoot;
+  // kept on the rig so a design change can recolour them
+
   const detailMat=(color,metal=.35,rough=.38,emissive=0)=>new T.MeshStandardMaterial({color,metalness:metal,roughness:rough,emissive,emissiveIntensity:emissive?1.15:0});
   const accent=detailMat(c.demon?0x8d1824:(c.trim&&c.trim.color?c.trim.color.getHex():0xc9a45c),.72,.28,c.demon?0x350008:0x17100a);
   const bright=detailMat(c.eye||0xffd47a,.2,.2,c.eye||0xffd47a);
   const darkPlate=detailMat(c.demon?0x10101b:0x252a36,.62,.3);
   const detailMesh=(parent,geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;parent.add(o);return o};
+  R.accentMat=accent;R.plateMat=darkPlate;
   // layered chest cuirass, central crest and segmented waist armour
   detailMesh(tor,new T.SphereGeometry(1,18,12),darkPlate,0,.31,-.155,.05,0,0).scale.set(.255,.285,.105);
   detailMesh(tor,new T.BoxGeometry(.22,.31,.045),accent,0,.34,-.255,0,0,0);
@@ -480,15 +483,18 @@ const SAVE='fortress-save-v1';
 const loadSave=()=>{try{return JSON.parse(localStorage.getItem(SAVE))||{}}catch(e){return{}}};
 const writeSave=n=>{try{localStorage.setItem(SAVE,JSON.stringify({level:n,souls:P.souls}))}catch(e){}};
 const DESIGNS=[
- {id:'knight',name:'Ember Knight',armor:0x2c3038,trim:0xb08a45,skin:0xcaa88a,cape:0x7a1818,plume:0x8a1d1d,blade:0x2a4a7a,bladeCol:0xcfd8e6,scale:1.05,mt:.85},
- {id:'shadow',name:'Shadow Blade',armor:0x15151c,trim:0x7a4ac8,skin:0xb08f7a,cape:0x2a1048,plume:0x7a4ac8,blade:0x6a2aff,bladeCol:0xb8a8e8,scale:1.0,mt:.8},
- {id:'paladin',name:'Golden Paladin',armor:0xcfc8b4,trim:0xe0b840,skin:0xd8b494,cape:0x1c3f8a,plume:0xf0e0a0,blade:0x8a7a20,bladeCol:0xf4ecc8,scale:1.08,mt:.45},
+ {id:'knight',name:'Classic Knight',armor:0x6c7484,trim:0xc4c8d4,plate:0x333947,skin:0xcaa88a,cape:0x1f45c8,plume:0x1f45c8,blade:0x2a4a9a,bladeCol:0xdfe6f4,scale:1.05,mt:.85},
+ {id:'shadow',name:'Shadow Knight',armor:0x17141f,trim:0x5a18d0,plate:0x100d18,skin:0xb08f7a,cape:0x2a1060,plume:0x5a18d0,blade:0x6a1aff,bladeCol:0xc0a0ff,scale:1.02,mt:.8},
+ {id:'paladin',name:'Holy Knight',armor:0xe6dfce,trim:0xc8922e,plate:0xb9ae96,skin:0xd8b494,cape:0xf0e8d6,plume:0xe0b040,blade:0xb8861a,bladeCol:0xffe9a8,scale:1.08,mt:.45},
  {id:'ranger',name:'Forest Warden',armor:0x2d4a2d,trim:0x9ac46a,skin:0xb89070,cape:0x2c5a2c,plume:0x9ac46a,blade:0x2a7a3a,bladeCol:0xd0e8d0,scale:1.0,mt:.6},
  {id:'frost',name:'Frost Guard',armor:0x9fb4cc,trim:0xe8f4ff,skin:0xe0c8b8,cape:0x2a6aa0,plume:0xbfe0ff,blade:0x3aa0ff,bladeCol:0xe8f8ff,scale:1.04,mt:.5},
- {id:'crimson',name:'Blood Reaver',armor:0x3a0e10,trim:0xc0302a,skin:0x9a7a6a,cape:0x180404,plume:0xff3a2a,blade:0xa01818,bladeCol:0xd8b0b0,scale:1.12,mt:.75}];
+ {id:'crimson',name:'Dark Knight',armor:0x1c1a20,trim:0xa0202c,plate:0x121016,skin:0x9a7a6a,cape:0x8a1420,plume:0xb0202c,blade:0xc01820,bladeCol:0xff9a90,scale:1.08,mt:.8}];
 let DES=DESIGNS[0];
 const hm={armor:plain(DES.armor,.35,.85),trim:plain(DES.trim,.4,.8),skin:plain(DES.skin,.8)};
-const hero=makeRig({armor:hm.armor,trim:hm.trim,skin:hm.skin,samurai:true,sword:true,cape:true,scale:DES.scale,capeCol:DES.cape,plume:DES.plume});
+const hero=makeRig({armor:hm.armor,trim:hm.trim,skin:hm.skin,samurai:true,sword:true,cape:true,scale:DES.scale,capeCol:DES.cape,plume:DES.plume,eye:0xff3a2a});
+/* kite shield, shown only while blocking */
+hero.shield=new T.Group();hero.shield.position.set(-.16,.22,-.5);hero.shield.rotation.y=.2;hero.shield.visible=false;hero.tor.add(hero.shield);
+[[hm.trim,1.12,0],[hero.capeMat,1,-.012]].forEach(([m,k,z])=>{const sh=new T.Shape();sh.moveTo(-.22,.3);sh.lineTo(.22,.3);sh.lineTo(.2,-.08);sh.lineTo(0,-.38);sh.lineTo(-.2,-.08);const o=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.03,bevelEnabled:false}),m);o.scale.set(k,k,1);o.position.z=z;o.castShadow=true;hero.shield.add(o)});
 /* saved settings + difficulty table */
 const SETK='fortress-settings-v1';
 const DEFSET={fsauto:'off',diff:'normal',char:'knight',hand:'right',bstyle:'ring',jmode:'fixed',bsize:1,bop:1,pos:{}};
@@ -505,7 +511,7 @@ hero.swLight=new T.PointLight(0xff7020,0,7,2);hero.swLight.position.set(0,-.6,0)
 hero.wings=new T.Group();hero.wings.position.set(0,.5,.17);hero.wings.visible=false;hero.tor.add(hero.wings);
 const wingMat=new T.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:.8,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false});
 hero.wingP=[1,-1].map(sd=>{const pv=new T.Group();pv.position.set(sd*.1,0,0);for(let i=0;i<5;i++){const len=1.25-i*.17,g=new T.PlaneGeometry(.17,len);g.translate(0,len/2,0);const m=new T.Mesh(g,wingMat);m.rotation.z=-sd*(.25+i*.3);pv.add(m)}hero.wings.add(pv);return pv});
-function swordFx(t){const f=powers.has('fire'),b=powers.has('bolt');
+function swordFx(t){hero.shield.visible=!!P.S.guard&&!P.dead&&!P.S.roll;const f=powers.has('fire'),b=powers.has('bolt');
   hero.fxFire.forEach((s,i)=>{s.visible=f;if(f){const k=1+Math.sin(t*18+i*2)*.2;s.scale.set(.5*k,.75*k,1)}});
   hero.fxBolt.forEach(s=>{s.visible=b&&Math.random()<.5;if(s.visible)s.position.set(rand(-.08,.08),-.2-Math.random()*.9,0)});
   let col=DES.blade,ei=.6;
@@ -864,7 +870,9 @@ function newGame(){try{localStorage.removeItem(SAVE)}catch(e){}hardClear();P.sou
 // character design
 function applyDesign(){DES=DESIGNS.find(d=>d.id===settings.char)||DESIGNS[0];
   hm.armor.color.setHex(DES.armor);hm.armor.metalness=DES.mt;hm.trim.color.setHex(DES.trim);hm.skin.color.setHex(DES.skin);
-  hero.capeMat.color.setHex(DES.cape);hero.plumeMat.color.setHex(DES.plume);hero.bladeMat.color.setHex(DES.bladeCol);hero.root.scale.setScalar(DES.scale)}
+  hero.capeMat.color.setHex(DES.cape);hero.plumeMat.color.setHex(DES.plume);hero.bladeMat.color.setHex(DES.bladeCol);hero.root.scale.setScalar(DES.scale);
+  hero.accentMat.color.setHex(DES.trim);hero.plateMat.color.setHex(DES.plate||0x252a36)}
+applyDesign();
 $('chars').innerHTML=DESIGNS.map(d=>'<div class="chr" data-id="'+d.id+'"><div class="sw"><i style="background:'+hx(d.armor)+'"></i><i style="background:'+hx(d.trim)+'"></i><i style="background:'+hx(d.cape)+'"></i></div>'+d.name+'</div>').join('');
 $('chars').addEventListener('click',e=>{const c=e.target.closest('.chr');if(!c)return;settings.char=c.dataset.id;saveSettings();applySettings()});
 
