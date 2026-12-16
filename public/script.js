@@ -37,6 +37,19 @@ function handleAuthFailure(status) {
 
 // ==================== UI HELPERS ====================
 
+function showNewMessageToast() {
+  const old = document.getElementById('msg-toast'); if (old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'msg-toast'; d.className = 'msg-box success';
+  d.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:10000;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#d4edda;color:#155724;border:1px solid #c3e6cb;font-size:14px;max-width:92%;box-shadow:0 4px 14px rgba(0,0,0,.3);';
+  d.innerHTML = '<span>💌 You have a new message!</span>';
+  const mk = (txt, bg, fn) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'width:auto;max-width:none;margin:0;padding:6px 12px;font-size:13px;background:' + bg + ';color:#fff;border:0;border-radius:8px;'; b.onclick = fn; d.appendChild(b); };
+  mk('Open', '#28a745', () => { d.remove(); showTab('messages'); });
+  mk('✕', '#888', () => d.remove());
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 9000);
+}
+
 function showMessage(msg, type = 'error') {
   const old = document.querySelector('.msg-box');
   if (old) old.remove();
@@ -906,6 +919,14 @@ async function loadVideoDetail(videoId) {
   const commentsList = document.getElementById('video-comments-list');
   const title = document.getElementById('video-detail-title');
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  if (!commentsList.dataset.replyReady) {            // one tap handler for every Reply button
+    commentsList.dataset.replyReady = '1';
+    commentsList.addEventListener('click', e => {
+      const b = e.target.closest('.reply-btn'); if (!b) return;
+      const input = document.getElementById('comment-input');
+      input.value = '@' + b.dataset.name + ' '; input.focus();
+    });
+  }
   commentsList.innerHTML = '<p style="color:#888;">Loading...</p>';
 
   try {
@@ -917,7 +938,7 @@ async function loadVideoDetail(videoId) {
     const n = (video.comments || []).length;
     title.textContent = n + (n === 1 ? ' comment' : ' comments');
     commentsList.innerHTML = n ? video.comments.map(c => `
-      <div class="comment-item"><strong>${esc(c.user?.name || 'Someone')}:</strong> ${esc(c.text)}</div>
+      <div class="comment-item"><strong>${esc(c.user?.name || 'Someone')}:</strong> ${esc(c.text)} <button class="reply-btn" data-name="${esc(c.user?.name || '')}">Reply</button></div>
     `).join('') : '<p style="color:#888;">No comments yet. Be the first!</p>';
     commentsList.scrollTop = commentsList.scrollHeight;
   } catch (err) {
@@ -999,11 +1020,11 @@ async function loadProfiles() {
         ${profile.profilePicture ? `<img src="${profile.profilePicture}" alt="${profile.name}">` : ''}
         <h3>${profile.name}</h3>
         <p>${profile.bio || 'No bio yet.'}</p>
-        <button onclick="likeUser('${profile._id}', '${profile.name}')" style="background:${profile.alreadyLiked ? '#ff4d8d' : ''};">
-          ${profile.alreadyLiked ? '💖 Liked' : '💖 Like'}
-        </button>
-        <button onclick="openChat('${profile._id}', '${profile.name}')" style="background:#4d7cff;">💬 Message</button>
-        <button onclick="openPublicProfile('${profile._id}')" style="background:#555;">👤 View Profile</button>
+        <div style="display:flex; gap:6px;">
+          <button onclick="likeUser('${profile._id}', '${profile.name}')" style="flex:1; width:auto; max-width:none; margin:0; padding:10px 4px; font-size:13px; background:${profile.alreadyLiked ? '#ff4d8d' : ''};">${profile.alreadyLiked ? '💖 Liked' : '💖 Like'}</button>
+          <button onclick="openChat('${profile._id}', '${profile.name}')" style="flex:1; width:auto; max-width:none; margin:0; padding:10px 4px; font-size:13px; background:#4d7cff;">💬 Message</button>
+          <button onclick="openPublicProfile('${profile._id}')" style="flex:1; width:auto; max-width:none; margin:0; padding:10px 4px; font-size:13px; background:#555;">👤 Profile</button>
+        </div>
       `;
       container.appendChild(card);
     });
@@ -3757,7 +3778,7 @@ async function checkUnreadMessages() {
     if (data.count > 0) {
       if (dot) dot.style.display = 'block';
       if (data.count > lastUnreadCount) {
-        showMessage('💌 You have a new message!', 'success');
+        showNewMessageToast();
         sendBrowserNotification('LoveConnect', 'You have a new message! 💌');
         if (currentChatUserId) {
           loadMessages(currentChatUserId);
