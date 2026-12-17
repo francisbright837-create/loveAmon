@@ -171,6 +171,7 @@ require("./sockets/calls")(io);
 
 // the town, buildings, outfits, shop and shared cars
 require("./sockets/world")(io, mongoose);
+require("./sockets/live")(io);
 
 const PORT = process.env.PORT || 4000;
 

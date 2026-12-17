@@ -246,6 +246,7 @@ function pauseAllVideos() {
 }
 
 function hideAllScreens() {
+  document.body.classList.remove('no-header');
   pauseAllVideos();
   [
     'matching-screen', 'messages-screen', 'my-profile-screen',
@@ -262,6 +263,7 @@ function hideAllScreens() {
 
 function showTab(tab) {
   hideAllScreens();
+  document.body.classList.toggle('no-header', tab === 'videos');   // no header on the Home (video) page
   document.querySelectorAll('#bottom-nav button').forEach(b => b.classList.remove('active'));
 
   if (tab === 'videos') {
