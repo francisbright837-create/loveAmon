@@ -3,7 +3,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  let relayOk = true, connTimer = null, sock = null, ice = [{ urls: 'stun:stun.l.google.com:19302' }], stream = null, role = null, pcs = {}, viewerPc = null, queued = [], timer = null;
+  let turnCount = 0, relayOk = true, connTimer = null, sock = null, ice = [{ urls: 'stun:stun.l.google.com:19302' }], stream = null, role = null, pcs = {}, viewerPc = null, queued = [], timer = null;
 
   const st = document.createElement('style');
   st.textContent = `
@@ -79,7 +79,7 @@
         const v = $('lv-video'); v.srcObject = e.streams[0];
         v.play().catch(() => { v.muted = true; v.play().catch(() => {}); say('🔇 Tap the screen to hear the sound'); });
       };
-      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') say('The video could not connect. Your network is blocking live video (a relay server is needed on mobile data).'); };
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') say('The video could not connect. Your network is blocking live video (a relay server is needed on mobile data). Relay servers found: ' + turnCount + '.'); };
     }
     return pc;
   }
@@ -100,7 +100,7 @@
     const hub = $('lv-hub');
     if (!hub.dataset.ready || first) {
       hub.dataset.ready = '1';
-      hub.innerHTML = (relayOk ? '' : '<p style="background:#ffffff22;border-radius:10px;padding:10px;font-size:13px">⚠️ Live video may not connect on mobile data until a relay (TURN) server is set up on the server.</p>') + '<input id="lv-name" maxlength="60" placeholder="Title for your live (optional)"><button class="lv-btn lv-red" id="lv-go" style="width:100%">🔴 Go live now</button><h3>Watch now</h3><div id="lv-list">Loading…</div>';
+      hub.innerHTML = (relayOk ? '' : '<p style="background:#ffffff22;border-radius:10px;padding:10px;font-size:13px">⚠️ Live video may not connect on mobile data until a relay (TURN) server is set up on the server (none were received).</p>') + '<input id="lv-name" maxlength="60" placeholder="Title for your live (optional)"><button class="lv-btn lv-red" id="lv-go" style="width:100%">🔴 Go live now</button><h3>Watch now</h3><div id="lv-list">Loading…</div>';
       $('lv-go').onclick = goLive;
     }
     socket().emit('live:list', list => {
@@ -133,7 +133,7 @@
     socket().emit('live:watch', { id }, r => {
       if (!r || !r.ok) { role = null; alert((r && r.error) || 'Could not open this live'); drawHub(); return; }
       openStage(r.name + ' · ' + r.title); $('lv-count').textContent = '👁 ' + r.count; $('lv-end').style.display = 'none'; $('lv-video').muted = false; say('Connecting the video…');
-      clearTimeout(connTimer); connTimer = setTimeout(() => { if ($('lv-video').paused || !$('lv-video').videoWidth) say('Still connecting… If this stays black, the network may be blocking live video' + (relayOk ? '.' : ' (the server has no relay set up yet).')); }, 10000);
+      clearTimeout(connTimer); connTimer = setTimeout(() => { if ($('lv-video').paused || !$('lv-video').videoWidth) say('Still connecting… If this stays black, the network may be blocking live video' + (relayOk ? '. Relay servers found: ' + turnCount + '.' : ' (the server gave no relay servers).')); }, 10000);
     });
   }
   function send() { const i = $('lv-input'), t = i.value.trim(); if (!t || !sock) return; sock.emit('live:comment', { text: t }); i.value = ''; }
@@ -147,7 +147,7 @@
   };
   fab.onclick = async () => {
     ov.style.display = 'flex';
-    try { const r = await fetch(API_URL + '/calls/ice', { headers: { Authorization: 'Bearer ' + token } }); const d = await r.json(); if (d.iceServers) ice = d.iceServers; relayOk = !d.relay || d.relay.configured !== false; } catch (e) {}
+    try { const r = await fetch(API_URL + '/calls/ice', { headers: { Authorization: 'Bearer ' + token } }); const d = await r.json(); if (d.iceServers) ice = d.iceServers; turnCount = ice.filter(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u))).length; relayOk = turnCount > 0; } catch (e) {}
     $('lv-hub').dataset.ready = ''; showHub();
   };
 })();
