@@ -996,26 +996,30 @@ async function submitComment() {
 
 // ==================== MATCHING / PROFILES ====================
 
-async function loadProfiles() {
+let _searchTimer = null;
+function searchProfiles(v) { clearTimeout(_searchTimer); _searchTimer = setTimeout(() => loadProfiles((v || '').trim()), 300); }
+
+async function loadProfiles(query = '') {
   const container = document.getElementById('profiles');
   if (!container) return;
   container.innerHTML = '<p>Loading profiles...</p>';
 
   try {
-    const res = await fetch(API_URL + '/match/profiles', {
+    const res = await fetch(API_URL + (query ? '/follow/search?q=' + encodeURIComponent(query) : '/match/profiles'), {
       headers: { 'Authorization': 'Bearer ' + token }
     });
     if (handleAuthFailure(res.status)) return;
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Failed to load profiles');
 
-    if (!data.profiles || data.profiles.length === 0) {
-      container.innerHTML = '<p>No profiles found right now. Check back later! 💕</p>';
+    const list = query ? data : data.profiles;               // search answers with a plain list
+    if (!list || list.length === 0) {
+      container.innerHTML = query ? '<p>Nobody found with that name.</p>' : '<p>No profiles found right now. Check back later! 💕</p>';
       return;
     }
 
     container.innerHTML = '';
-    data.profiles.forEach(profile => {
+    list.forEach(profile => {
       const card = document.createElement('div');
       card.className = 'profile-card';
       card.innerHTML = `

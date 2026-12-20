@@ -21,6 +21,8 @@
   .lv-item span{flex:1}.lv-item small{display:block;opacity:.75}
   #lv-stage{flex:1;display:none;position:relative;background:#000;min-height:0}
   #lv-video{width:100%;height:100%;object-fit:cover;background:#000}
+  @media (min-aspect-ratio: 1/1){#lv-video{object-fit:contain}}   /* laptops: show the whole picture, no big zoom */
+  #lv-note{position:absolute;top:48px;left:10px;right:60px;font-size:13px;background:#000a;border-radius:8px;padding:6px 10px;display:none}
   #lv-badge{position:absolute;top:10px;left:10px;background:#e53935;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
   #lv-count{position:absolute;top:10px;right:10px;background:#0009;border-radius:8px;padding:3px 9px;font-size:14px}
   #lv-chat{position:absolute;left:10px;right:10px;bottom:62px;max-height:38%;overflow-y:auto;display:flex;flex-direction:column;gap:4px;pointer-events:none;overscroll-behavior:contain}
@@ -38,7 +40,7 @@
   ov.id = 'live-screen';
   ov.innerHTML = `<div class="lv-top"><button class="lv-btn lv-gray" id="lv-back">←</button><b id="lv-title">Live</b></div>
     <div id="lv-hub"></div>
-    <div id="lv-stage"><video id="lv-video" autoplay playsinline></video><div id="lv-badge">🔴 LIVE</div><div id="lv-count">👁 0</div>
+    <div id="lv-stage"><video id="lv-video" autoplay playsinline></video><div id="lv-badge">🔴 LIVE</div><div id="lv-count">👁 0</div><button class="lv-btn lv-gray" id="lv-mute" style="position:absolute;top:44px;right:10px;padding:6px 10px">🔊</button><div id="lv-note"></div>
       <div id="lv-chat"></div>
       <div id="lv-bar"><input id="lv-input" maxlength="200" placeholder="Write a comment…" autocomplete="off"><button class="lv-btn" id="lv-send">Send</button><button class="lv-btn lv-red" id="lv-end">End</button></div>
       <div id="lv-msg"></div></div>`;
@@ -77,7 +79,7 @@
     if (role === 'watch') {
       pc.ontrack = e => {
         const v = $('lv-video'); v.srcObject = e.streams[0];
-        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); say('🔇 Tap the screen to hear the sound'); });
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); paintMute(); note('🔇 Tap the 🔇 button to hear the sound'); });
       };
       pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') say('The video could not connect. Your network is blocking live video (a relay server is needed on mobile data). Relay servers found: ' + turnCount + '.'); };
     }
@@ -113,26 +115,32 @@
       });
     });
   }
-  $('lv-video').onplaying = () => { clearTimeout(connTimer); say(''); };
+  const paintMute = () => { $('lv-mute').textContent = $('lv-video').muted ? '🔇' : '🔊'; };
+  const note = t => { const n = $('lv-note'); n.textContent = t; n.style.display = t ? 'block' : 'none'; if (t) setTimeout(() => { n.style.display = 'none'; }, 6000); };
+  $('lv-mute').onclick = () => { const v = $('lv-video'); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); paintMute(); };
+  $('lv-video').onplaying = () => {
+    clearTimeout(connTimer); say(''); paintMute();
+    const st = $('lv-video').srcObject; if (role === 'watch' && st && !st.getAudioTracks().length) note('🔇 The streamer is not sending sound (their microphone may be off).');
+  };
   $('lv-video').onclick = () => { const v = $('lv-video'); if (v.muted && role === 'watch') { v.muted = false; v.play().catch(() => {}); say(''); } };
   function openStage(title) { clearInterval(timer); $('lv-hub').style.display = 'none'; $('lv-stage').style.display = 'block'; $('lv-title').textContent = title; $('lv-count').textContent = '👁 0'; $('lv-chat').innerHTML = ''; say(''); }
   async function goLive() {
     const title = $('lv-name').value;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Your browser cannot use the camera here.'); return; }
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { alert('Please allow the camera and microphone to go live.'); return; }
     role = 'host';
     socket().emit('live:start', { title }, r => {
       if (!r || !r.ok) { cleanup(); alert('Could not start the live.'); return; }
       openStage('You are live: ' + r.title);
-      const v = $('lv-video'); v.srcObject = stream; v.muted = true; $('lv-end').style.display = '';
+      const v = $('lv-video'); v.srcObject = stream; v.muted = true; $('lv-mute').style.display = 'none'; $('lv-end').style.display = '';
     });
   }
   function watch(id) {
     role = 'watch';
     socket().emit('live:watch', { id }, r => {
       if (!r || !r.ok) { role = null; alert((r && r.error) || 'Could not open this live'); drawHub(); return; }
-      openStage(r.name + ' · ' + r.title); $('lv-count').textContent = '👁 ' + r.count; $('lv-end').style.display = 'none'; $('lv-video').muted = false; say('Connecting the video…');
+      openStage(r.name + ' · ' + r.title); $('lv-count').textContent = '👁 ' + r.count; $('lv-end').style.display = 'none'; $('lv-video').muted = false; $('lv-mute').style.display = ''; paintMute(); say('Connecting the video…');
       clearTimeout(connTimer); connTimer = setTimeout(() => { if ($('lv-video').paused || !$('lv-video').videoWidth) say('Still connecting… If this stays black, the network may be blocking live video' + (relayOk ? '. Relay servers found: ' + turnCount + '.' : ' (the server gave no relay servers).')); }, 10000);
     });
   }
@@ -145,6 +153,11 @@
     if (role === 'host') sock.emit('live:end'); else if (role === 'watch') sock.emit('live:leave');
     if ($('lv-stage').style.display === 'block') showHub(); else { clearInterval(timer); cleanup(); ov.style.display = 'none'; }
   };
+  if (window.visualViewport) {   // phones: when the keyboard opens, shrink the live screen to the visible part so the comment box stays in view
+    const vv = window.visualViewport;
+    const fit = () => { if (ov.style.display === 'none') return; ov.style.top = vv.offsetTop + 'px'; ov.style.bottom = 'auto'; ov.style.height = vv.height + 'px'; window.scrollTo(0, 0); const c = $('lv-chat'); if (c) c.scrollTop = c.scrollHeight; };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+  }
   fab.onclick = async () => {
     ov.style.display = 'flex';
     try { const r = await fetch(API_URL + '/calls/ice', { headers: { Authorization: 'Bearer ' + token } }); const d = await r.json(); if (d.iceServers) ice = d.iceServers; turnCount = ice.filter(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u))).length; relayOk = turnCount > 0; } catch (e) {}
