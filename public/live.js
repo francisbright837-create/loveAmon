@@ -20,8 +20,8 @@
   .lv-item{display:flex;align-items:center;gap:10px;background:#ffffff1c;border-radius:12px;padding:12px;margin:8px 0}
   .lv-item span{flex:1}.lv-item small{display:block;opacity:.75}
   #lv-stage{flex:1;display:none;position:relative;background:#000;min-height:0}
-  #lv-video{width:100%;height:100%;object-fit:cover;background:#000}
-  @media (min-aspect-ratio: 1/1){#lv-video{object-fit:contain}}   /* laptops: show the whole picture, no big zoom */
+  #lv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}   /* phones: fill the whole screen */
+  @media (min-width: 900px){#lv-video{object-fit:contain}}   /* laptops: show the whole picture, no big zoom */
   #lv-note{position:absolute;top:48px;left:10px;right:60px;font-size:13px;background:#000a;border-radius:8px;padding:6px 10px;display:none}
   #lv-badge{position:absolute;top:10px;left:10px;background:#e53935;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
   #lv-count{position:absolute;top:10px;right:10px;background:#0009;border-radius:8px;padding:3px 9px;font-size:14px}
@@ -178,11 +178,17 @@
   // while the Live page is open, the Home videos stay paused; they continue when you leave
   let heldVideos = [], guard = null;
   function holdFeed() {
-    const others = () => [...document.querySelectorAll('video')].filter(v => !ov.contains(v));
+    const others = () => [...document.querySelectorAll('video, audio')].filter(v => !ov.contains(v));
     heldVideos = others().filter(v => !v.paused); heldVideos.forEach(v => v.pause());
-    clearInterval(guard); guard = setInterval(() => others().forEach(v => { if (!v.paused) v.pause(); }), 600);   // the feed may try to start one again
+    clearInterval(guard); guard = setInterval(() => others().forEach(v => { if (!v.paused) v.pause(); }), 300);   // the feed may try to start one again
   }
   function releaseFeed() { clearInterval(guard); guard = null; heldVideos.forEach(v => v.play().catch(() => {})); heldVideos = []; }
+  // the Live button only shows on the Home (video) page, when logged in
+  setInterval(() => {
+    const home = document.getElementById('video-feed-screen');
+    const on = !!(home && home.style.display !== 'none' && typeof token !== 'undefined' && token && ov.style.display !== 'flex');
+    fab.style.display = on ? 'block' : 'none';
+  }, 300);
   fab.onclick = async () => {
     holdFeed();
     ov.style.display = 'flex';

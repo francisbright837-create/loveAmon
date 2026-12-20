@@ -429,7 +429,7 @@
     const fx = cf ? cf.x : (me ? me.dx / S : 30), fz = cf ? cf.z : (me ? me.dy / S : 19);
     if (cf && cf.maxYaw) yaw = clamp(yaw, -cf.maxYaw, cf.maxYaw);
     const want = new T.Vector3(fx + Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + (low ? 2.2 : inRoom ? 1.6 : 1), fz + Math.cos(yaw) * Math.cos(pitch) * dist);
-    if (cf && cf.snap) { camPos.copy(want); camLook.set(fx, low ? 1.9 : inRoom ? 1.3 : 1, fz); } else { camPos.lerp(want, .12); camLook.lerp(new T.Vector3(fx, low ? 1.9 : inRoom ? 1.3 : 1, fz), .2); }
+    if ((cf && cf.snap) || window.__w3Snap) { window.__w3Snap = false; camPos.copy(want); camLook.set(fx, low ? 1.9 : inRoom ? 1.3 : 1, fz); } else { camPos.lerp(want, .12); camLook.lerp(new T.Vector3(fx, low ? 1.9 : inRoom ? 1.3 : 1, fz), .2); }
     if (me && !cf) fadeTowers(me.dx / S, me.dy / S);
     cam.position.copy(camPos); cam.lookAt(camLook);
     sun.position.set(fx - 18, 34, fz - 10); sun.target.position.set(fx, 0, fz);

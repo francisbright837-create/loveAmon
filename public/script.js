@@ -247,6 +247,7 @@ function pauseAllVideos() {
 
 function hideAllScreens() {
   document.body.classList.remove('no-header');
+  const fsh = document.getElementById('follow-sheet'); if (fsh) fsh.remove();
   pauseAllVideos();
   [
     'matching-screen', 'messages-screen', 'my-profile-screen',
@@ -415,7 +416,7 @@ async function loadMyProfile() {
     container.innerHTML = `
       ${user.profilePicture ? `<img src="${user.profilePicture}" style="width:180px; height:180px; object-fit:cover; border-radius:50%; margin-bottom:15px;">` : '<p>No profile picture yet.</p>'}
       <h3>${user.name}</h3>
-      <p style="color:#666;">${user.followers?.length || 0} followers · ${user.following?.length || 0} following</p>
+      ${followButtons(user._id, user.followers?.length || 0, user.following?.length || 0)}
       <p>${user.bio || 'No bio yet.'}</p>
     `;
   } catch (err) {
@@ -852,7 +853,7 @@ async function loadPublicProfile(userId) {
     details.innerHTML = `
       ${profile.profilePicture ? `<img src="${profile.profilePicture}" style="width:150px; height:150px; object-fit:cover; border-radius:50%; margin-bottom:10px;">` : ''}
       <h3>${profile.name}</h3>
-      <p style="color:#666;">${profile.followersCount} followers · ${profile.followingCount} following</p>
+      ${followButtons(profile._id, profile.followersCount, profile.followingCount)}
       <p>${profile.bio || ''}</p>
       ${!profile.isSelf ? `
         <button onclick="toggleFollow('${profile._id}')" style="background:${profile.isFollowing ? '#eee' : '#ff4d8d'}; color:${profile.isFollowing ? '#333' : 'white'};">
@@ -995,6 +996,34 @@ async function submitComment() {
 }
 
 // ==================== MATCHING / PROFILES ====================
+
+function followButtons(id, a, b) {
+  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#ffffff22;border:1px solid #ffffff66;font-size:14px;border-radius:20px;';
+  return `<div style="display:flex;gap:10px;justify-content:center;margin:10px 0;"><button onclick="openFollowList('${id}','followers')" style="${st}">👥 ${a} followers</button><button onclick="openFollowList('${id}','following')" style="${st}">➡️ ${b} following</button></div>`;
+}
+
+async function openFollowList(userId, kind) {
+  const old = document.getElementById('follow-sheet'); if (old) old.remove();
+  const sh = document.createElement('div'); sh.id = 'follow-sheet';
+  sh.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9400;max-width:500px;margin:0 auto;height:60vh;background:#fff;color:#222;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);display:flex;flex-direction:column;text-align:left;';
+  const top = document.createElement('div'); top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #eee;';
+  top.innerHTML = '<strong>' + (kind === 'followers' ? 'Followers' : 'Following') + '</strong>';
+  const x = document.createElement('button'); x.textContent = '✕'; x.style.cssText = 'width:auto;max-width:none;margin:0;padding:4px 12px;background:transparent;color:#333;border:0;font-size:20px;'; x.onclick = () => sh.remove(); top.appendChild(x);
+  const list = document.createElement('div'); list.style.cssText = 'flex:1;overflow-y:auto;padding:8px 16px;overscroll-behavior:contain;'; list.textContent = 'Loading…';
+  sh.append(top, list); document.body.appendChild(sh);
+  try {
+    const res = await fetch(API_URL + '/follow/' + userId + '/' + kind, { headers: { 'Authorization': 'Bearer ' + token } });
+    const people = await res.json();
+    if (!res.ok) throw new Error(people.message || 'Could not load');
+    list.textContent = people.length ? '' : (kind === 'followers' ? 'No followers yet.' : 'Not following anyone yet.');
+    people.forEach(p => {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f0f0f0;cursor:pointer;';
+      const img = document.createElement('div'); img.style.cssText = 'width:44px;height:44px;border-radius:50%;background:#ddd center/cover;flex:none;' + (p.profilePicture ? 'background-image:url("' + String(p.profilePicture).replace(/["\\()]/g, '') + '");' : '');
+      const nm = document.createElement('span'); nm.textContent = p.name;
+      row.append(img, nm); row.onclick = () => { sh.remove(); openPublicProfile(p._id); }; list.appendChild(row);
+    });
+  } catch (err) { list.textContent = 'Could not load the list.'; }
+}
 
 let _searchTimer = null;
 function searchProfiles(v) { clearTimeout(_searchTimer); _searchTimer = setTimeout(() => loadProfiles((v || '').trim()), 300); }
@@ -2064,7 +2093,7 @@ function toggleWorldLocations() {
   p.id = 'world-loc-panel';
   p.style.cssText = 'position:absolute;top:60px;left:50%;transform:translateX(-50%);width:min(92vw,320px);max-height:70vh;overflow-y:auto;background:#fff;color:#222;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:6;padding:10px;text-align:left;';
   p.innerHTML = '<div style="font-weight:700;padding:4px 8px 8px;">📍 Where do you want to go?</div>';
-  [['plaza', '🏙️', 'Blantyre (centre)'], ['park', '🍕', 'Chichiri'], ['cafe', '☕', 'Café'], ['beach', '🛍️', 'Limbe'], ['houses', '🏠', 'Houses (for sale)']].forEach(([key, icon, name]) => {
+  [['plaza', '🏙️', 'Blantyre Market (centre)'], ['chichiri', '🍕', 'Chichiri'], ['limbe', '🛍️', 'Limbe'], ['chemusa', '🌆', 'Chemusa'], ['kanjedza', '🏘️', 'Kanjedza'], ['namiwawa', '🏠', 'Homes 1-6 · Namiwawa'], ['zingwangwa', '🏠', 'Homes 7-12 · Zingwangwa'], ['soche', '🏠', 'Homes 13-18 · Soche']].forEach(([key, icon, name]) => {
     const b = document.createElement('button');
     b.textContent = icon + '  ' + name;
     b.style.cssText = 'display:block;width:100%;max-width:none;margin:5px 0;padding:12px;text-align:left;background:#f3f4f8;color:#222;border:0;border-radius:10px;font-size:16px;';
@@ -2078,11 +2107,12 @@ function goToPlace(key) {
   const me = worldUsers[currentUser.id];
   const p = WORLD_PLACES[key];
   if (!me || !p || !worldSocket) return;
-  me.x = p.x + (Math.random() * 60 - 30);
-  me.y = p.y + (Math.random() * 30 - 15);
+  let x = p.x, y = p.y;
+  for (let r = 0; r < 300 && worldBlocked(x, y); r += 25) { const a = r * .7; x = p.x + Math.cos(a) * r; y = p.y + Math.sin(a) * r; }   // not inside a building
+  me.x = x; me.y = y;
   me.dx = me.x; me.dy = me.y;
   worldTarget = null;
-  worldCamSnap = true;
+  worldCamSnap = true; window.__w3Snap = true;        // the 3D camera jumps with you
   worldSocket.emit('world:move', { x: me.x, y: me.y });
   checkWorldProximity();
 }
@@ -2473,12 +2503,17 @@ const WORLD_BUILDINGS = BLANTYRE.buildings.map(b => Object.assign({}, b));   // 
 const WORLD_SOLIDS = WORLD_BUILDINGS.map(b => ({ x: b.x, y: b.y - b.roofH, w: b.w, h: b.h + b.roofH }));
 
 // cars you can hop into (tap one while standing close)
-const WORLD_PARKED_CARS = BLANTYRE.cars.map(c => Object.assign({}, c));
+const WORLD_PARKED_CARS = [];   // no cars on the map
 
 // cars driving around the roads for everyone to see (position comes from the clock, so it matches)
 const WORLD_TRAFFIC = [];   // (no cars drive on the real map yet)
 
-const WORLD_DECOR = BLANTYRE.trees.filter((_, i) => i % 3 === 0).map(([x, y, k]) => ({ e: k ? '🌲' : '🌳', x, y, s: 56 }));
+const WORLD_DECOR = BLANTYRE.trees.filter((_, i) => i % 9 === 0).map(([x, y, k]) => ({ e: k ? '🌲' : '🌳', x, y, s: 56 }))   // just a few trees
+  .concat(WORLD_BUILDINGS.flatMap(b => {                                                                                   // and chairs outside the buildings
+    const ch = [[b.x + b.w * .2, b.y + b.h + 48], [b.x + b.w * .8, b.y + b.h + 48]];
+    if (b.label === 'Café' || b.label === 'Pizza') ch.push([b.x - 45, b.y + b.h / 2], [b.x + b.w + 45, b.y + b.h / 2], [b.x + b.w / 2, b.y + b.h + 90]);
+    return ch.map(([x, y]) => ({ e: '🪑', x: Math.round(x), y: Math.round(y), s: 36 }));
+  }));
 
 function worldBlocked(x, y) {
   if (worldRoom !== 'town' && window.worldRoomBlocked) return window.worldRoomBlocked(x, y);   // furniture + walls of the room you are in
