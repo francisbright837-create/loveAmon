@@ -168,14 +168,23 @@
   $('lv-back').onclick = () => {
     if (role === 'host' && !confirm('Leave and end your live?')) return;
     if (role === 'host') sock.emit('live:end'); else if (role === 'watch') sock.emit('live:leave');
-    if ($('lv-stage').style.display === 'block') showHub(); else { clearInterval(timer); cleanup(); ov.style.display = 'none'; }
+    if ($('lv-stage').style.display === 'block') showHub(); else { clearInterval(timer); cleanup(); ov.style.display = 'none'; releaseFeed(); }
   };
   if (window.visualViewport) {   // phones: when the keyboard opens, shrink the live screen to the visible part so the comment box stays in view
     const vv = window.visualViewport;
     const fit = () => { if (ov.style.display === 'none') return; ov.style.top = vv.offsetTop + 'px'; ov.style.bottom = 'auto'; ov.style.height = vv.height + 'px'; window.scrollTo(0, 0); const c = $('lv-chat'); if (c) c.scrollTop = c.scrollHeight; };
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
   }
+  // while the Live page is open, the Home videos stay paused; they continue when you leave
+  let heldVideos = [], guard = null;
+  function holdFeed() {
+    const others = () => [...document.querySelectorAll('video')].filter(v => !ov.contains(v));
+    heldVideos = others().filter(v => !v.paused); heldVideos.forEach(v => v.pause());
+    clearInterval(guard); guard = setInterval(() => others().forEach(v => { if (!v.paused) v.pause(); }), 600);   // the feed may try to start one again
+  }
+  function releaseFeed() { clearInterval(guard); guard = null; heldVideos.forEach(v => v.play().catch(() => {})); heldVideos = []; }
   fab.onclick = async () => {
+    holdFeed();
     ov.style.display = 'flex';
     try { const r = await fetch(API_URL + '/calls/ice', { headers: { Authorization: 'Bearer ' + token } }); const d = await r.json(); if (d.iceServers) ice = d.iceServers; turnCount = ice.filter(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u))).length; relayOk = turnCount > 0; } catch (e) {}
     $('lv-hub').dataset.ready = ''; showHub();
