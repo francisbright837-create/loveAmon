@@ -3,7 +3,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  let turnCount = 0, relayOk = true, connTimer = null, sock = null, ice = [{ urls: 'stun:stun.l.google.com:19302' }], stream = null, role = null, pcs = {}, viewerPc = null, queued = [], timer = null;
+  let facing = 'user', turnCount = 0, relayOk = true, connTimer = null, sock = null, ice = [{ urls: 'stun:stun.l.google.com:19302' }], stream = null, role = null, pcs = {}, viewerPc = null, queued = [], timer = null;
 
   const st = document.createElement('style');
   st.textContent = `
@@ -40,7 +40,7 @@
   ov.id = 'live-screen';
   ov.innerHTML = `<div class="lv-top"><button class="lv-btn lv-gray" id="lv-back">←</button><b id="lv-title">Live</b></div>
     <div id="lv-hub"></div>
-    <div id="lv-stage"><video id="lv-video" autoplay playsinline></video><div id="lv-badge">🔴 LIVE</div><div id="lv-count">👁 0</div><button class="lv-btn lv-gray" id="lv-mute" style="position:absolute;top:44px;right:10px;padding:6px 10px">🔊</button><div id="lv-note"></div>
+    <div id="lv-stage"><video id="lv-video" autoplay playsinline></video><div id="lv-badge">🔴 LIVE</div><div id="lv-count">👁 0</div><button class="lv-btn lv-gray" id="lv-mute" style="position:absolute;top:44px;right:10px;padding:6px 10px">🔊</button><button class="lv-btn lv-gray" id="lv-flip" style="position:absolute;top:44px;right:10px;padding:6px 12px;display:none" aria-label="Switch camera">🔁 Flip</button><div id="lv-note"></div>
       <div id="lv-chat"></div>
       <div id="lv-bar"><input id="lv-input" maxlength="200" placeholder="Write a comment…" autocomplete="off"><button class="lv-btn" id="lv-send">Send</button><button class="lv-btn lv-red" id="lv-end">End</button></div>
       <div id="lv-msg"></div></div>`;
@@ -115,6 +115,21 @@
       });
     });
   }
+  // switch between the front and back camera while live (the viewers keep watching)
+  async function flipCamera() {
+    if (role !== 'host' || !stream) return;
+    const gum = c => navigator.mediaDevices.getUserMedia({ video: Object.assign({ width: { ideal: 1280 }, height: { ideal: 720 } }, c), audio: false });
+    const old = stream.getVideoTracks()[0]; if (old) old.stop();   // phones cannot open both cameras at once
+    let next = facing === 'user' ? 'environment' : 'user', ns;
+    try { ns = await gum({ facingMode: { ideal: next } }); }
+    catch (e) { try { next = facing; ns = await gum({ facingMode: { ideal: facing } }); } catch (e2) { alert('Could not switch the camera.'); return; } }
+    const nt = ns.getVideoTracks()[0];
+    if (old) stream.removeTrack(old);
+    stream.addTrack(nt); facing = next;
+    $('lv-video').srcObject = stream;
+    Object.values(pcs).forEach(pc => { const sn = pc.getSenders().find(x => x.track && x.track.kind === 'video'); if (sn) sn.replaceTrack(nt).catch(() => {}); });
+  }
+  $('lv-flip').onclick = flipCamera;
   const paintMute = () => { $('lv-mute').textContent = $('lv-video').muted ? '🔇' : '🔊'; };
   const note = t => { const n = $('lv-note'); n.textContent = t; n.style.display = t ? 'block' : 'none'; if (t) setTimeout(() => { n.style.display = 'none'; }, 6000); };
   $('lv-mute').onclick = () => { const v = $('lv-video'); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); paintMute(); };
@@ -134,13 +149,15 @@
       if (!r || !r.ok) { cleanup(); alert('Could not start the live.'); return; }
       openStage('You are live: ' + r.title);
       const v = $('lv-video'); v.srcObject = stream; v.muted = true; $('lv-mute').style.display = 'none'; $('lv-end').style.display = '';
+      facing = 'user'; $('lv-flip').style.display = 'none';
+      navigator.mediaDevices.enumerateDevices().then(d => { if (d.filter(x => x.kind === 'videoinput').length > 1) $('lv-flip').style.display = ''; }).catch(() => {});
     });
   }
   function watch(id) {
     role = 'watch';
     socket().emit('live:watch', { id }, r => {
       if (!r || !r.ok) { role = null; alert((r && r.error) || 'Could not open this live'); drawHub(); return; }
-      openStage(r.name + ' · ' + r.title); $('lv-count').textContent = '👁 ' + r.count; $('lv-end').style.display = 'none'; $('lv-video').muted = false; $('lv-mute').style.display = ''; paintMute(); say('Connecting the video…');
+      openStage(r.name + ' · ' + r.title); $('lv-count').textContent = '👁 ' + r.count; $('lv-end').style.display = 'none'; $('lv-video').muted = false; $('lv-mute').style.display = ''; $('lv-flip').style.display = 'none'; paintMute(); say('Connecting the video…');
       clearTimeout(connTimer); connTimer = setTimeout(() => { if ($('lv-video').paused || !$('lv-video').videoWidth) say('Still connecting… If this stays black, the network may be blocking live video' + (relayOk ? '. Relay servers found: ' + turnCount + '.' : ' (the server gave no relay servers).')); }, 10000);
     });
   }
