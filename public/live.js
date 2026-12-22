@@ -19,7 +19,7 @@
   #lv-hub input{display:block;width:100%;max-width:none;margin:8px 0;padding:12px;border-radius:10px;border:0;font-size:16px;box-sizing:border-box;color:#222}
   .lv-item{display:flex;align-items:center;gap:10px;background:#ffffff1c;border-radius:12px;padding:12px;margin:8px 0}
   .lv-item span{flex:1}.lv-item small{display:block;opacity:.75}
-  #lv-stage{flex:1;display:none;position:relative;background:#000;min-height:0}
+  #lv-stage{flex:1;display:none;position:relative;background:#000;min-height:0;overflow:hidden}
   #lv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}   /* phones: fill the whole screen */
   @media (min-width: 900px){#lv-video{object-fit:contain}}   /* laptops: show the whole picture, no big zoom */
   #lv-note{position:absolute;top:48px;left:10px;right:60px;font-size:13px;background:#000a;border-radius:8px;padding:6px 10px;display:none}
@@ -116,9 +116,11 @@
     });
   }
   // switch between the front and back camera while live (the viewers keep watching)
+  // portrait phones ask for a tall picture, wide screens for a wide one (a wide picture on a phone showed with black bars)
+  const camSize = () => (innerWidth < 900 && innerHeight > innerWidth) ? { width: { ideal: 720 }, height: { ideal: 1280 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };
   async function flipCamera() {
     if (role !== 'host' || !stream) return;
-    const gum = c => navigator.mediaDevices.getUserMedia({ video: Object.assign({ width: { ideal: 1280 }, height: { ideal: 720 } }, c), audio: false });
+    const gum = c => navigator.mediaDevices.getUserMedia({ video: Object.assign(camSize(), c), audio: false });
     const old = stream.getVideoTracks()[0]; if (old) old.stop();   // phones cannot open both cameras at once
     let next = facing === 'user' ? 'environment' : 'user', ns;
     try { ns = await gum({ facingMode: { ideal: next } }); }
@@ -142,7 +144,7 @@
   async function goLive() {
     const title = $('lv-name').value;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Your browser cannot use the camera here.'); return; }
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: { echoCancellation: true, noiseSuppression: true } }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: 'user' }, camSize()), audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { alert('Please allow the camera and microphone to go live.'); return; }
     role = 'host';
     socket().emit('live:start', { title }, r => {

@@ -1022,7 +1022,7 @@ async function openFollowList(userId, kind) {
       const nm = document.createElement('span'); nm.textContent = p.name;
       row.append(img, nm); row.onclick = () => { sh.remove(); openPublicProfile(p._id); }; list.appendChild(row);
     });
-  } catch (err) { list.textContent = 'Could not load the list.'; }
+  } catch (err) { list.textContent = (err instanceof SyntaxError) ? 'The server does not have this feature yet. Update routes/follow.js and deploy.' : 'Could not load the list. (' + err.message + ')'; }
 }
 
 let _searchTimer = null;
