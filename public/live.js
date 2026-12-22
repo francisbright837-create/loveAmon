@@ -117,7 +117,8 @@
   }
   // switch between the front and back camera while live (the viewers keep watching)
   // portrait phones ask for a tall picture, wide screens for a wide one (a wide picture on a phone showed with black bars)
-  const camSize = () => (innerWidth < 900 && innerHeight > innerWidth) ? { width: { ideal: 720 }, height: { ideal: 1280 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };
+  const camSize = () => (innerWidth < 900 && innerHeight > innerWidth) ? { width: { ideal: 1080 }, height: { ideal: 1440 }, aspectRatio: { ideal: 3 / 4 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };
+  const unzoom = t => { try { const c = t.getCapabilities && t.getCapabilities(); if (c && c.zoom) t.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }).catch(() => {}); } catch (e) {} };   // widest view where the phone allows it
   async function flipCamera() {
     if (role !== 'host' || !stream) return;
     const gum = c => navigator.mediaDevices.getUserMedia({ video: Object.assign(camSize(), c), audio: false });
@@ -125,7 +126,7 @@
     let next = facing === 'user' ? 'environment' : 'user', ns;
     try { ns = await gum({ facingMode: { ideal: next } }); }
     catch (e) { try { next = facing; ns = await gum({ facingMode: { ideal: facing } }); } catch (e2) { alert('Could not switch the camera.'); return; } }
-    const nt = ns.getVideoTracks()[0];
+    const nt = ns.getVideoTracks()[0]; unzoom(nt);
     if (old) stream.removeTrack(old);
     stream.addTrack(nt); facing = next;
     $('lv-video').srcObject = stream;
@@ -146,7 +147,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Your browser cannot use the camera here.'); return; }
     try { stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: 'user' }, camSize()), audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { alert('Please allow the camera and microphone to go live.'); return; }
-    role = 'host';
+    role = 'host'; unzoom(stream.getVideoTracks()[0]);
     socket().emit('live:start', { title }, r => {
       if (!r || !r.ok) { cleanup(); alert('Could not start the live.'); return; }
       openStage('You are live: ' + r.title);
@@ -172,9 +173,14 @@
     if (role === 'host') sock.emit('live:end'); else if (role === 'watch') sock.emit('live:leave');
     if ($('lv-stage').style.display === 'block') showHub(); else { clearInterval(timer); cleanup(); ov.style.display = 'none'; releaseFeed(); }
   };
-  if (window.visualViewport) {   // phones: when the keyboard opens, shrink the live screen to the visible part so the comment box stays in view
+  if (window.visualViewport) {   // phones: the live screen stays full size; only the comment bar (and the comments) move up above the keyboard
     const vv = window.visualViewport;
-    const fit = () => { if (ov.style.display === 'none') return; ov.style.top = vv.offsetTop + 'px'; ov.style.bottom = 'auto'; ov.style.height = vv.height + 'px'; window.scrollTo(0, 0); const c = $('lv-chat'); if (c) c.scrollTop = c.scrollHeight; };
+    const fit = () => {
+      if (ov.style.display === 'none') return;
+      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      ['lv-bar', 'lv-chat'].forEach(id => { const e = $(id); if (e) e.style.transform = kb ? 'translateY(' + (-kb) + 'px)' : ''; });
+      window.scrollTo(0, 0);
+    };
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
   }
   // while the Live page is open, the Home videos stay paused; they continue when you leave

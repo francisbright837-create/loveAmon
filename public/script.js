@@ -2826,10 +2826,12 @@ function drawWorld() {
 // Walk into one to enter the 3D Fortress of Embers (fortress.html, opened by openFortress in extras.js).
 
 const PORTAL_SLOT_MS = 120000;   // a new pair of portals every 2 minutes
-const PORTAL_SPOTS = [
-  { x: 300, y: 520 },  { x: 780, y: 560 },  { x: 1560, y: 540 }, { x: 2200, y: 520 },
-  { x: 500, y: 1120 }, { x: 900, y: 1250 }, { x: 1700, y: 930 }, { x: 2200, y: 1240 }
-];
+// portals open on land, near the districts of the real map (never in the sea)
+const PORTAL_SPOTS = ['plaza', 'chichiri', 'limbe', 'chemusa', 'kanjedza', 'namiwawa', 'zingwangwa', 'soche'].map(k => {
+  const p = WORLD_PLACES[k]; let x = p.x + 110, y = p.y - 70;
+  for (let r = 0; r < 300 && worldBlocked(x, y); r += 25) { const t = r * .7; x = p.x + 110 + Math.cos(t) * r; y = p.y - 70 + Math.sin(t) * r; }
+  return { x: Math.round(x), y: Math.round(y) };
+});
 const worldUsedPortals = new Set();   // portals that already sealed behind me
 let worldLastPortalSlot = null;
 let worldPortalPromptId = null;
