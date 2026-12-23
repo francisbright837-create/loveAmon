@@ -33,6 +33,7 @@ function showUsers() {
     actions.append(
       button(u.suspended ? "Restore" : "Suspend",
         () => api(`/users/${u._id}/suspend`, "POST", { suspended: !u.suspended })),
+      button("Messages", () => showMessages(u)),
       button("Delete", async () => {
         if (confirm(`Permanently delete ${u.email}?`)) await api(`/users/${u._id}`, "DELETE");
       })
@@ -40,6 +41,42 @@ function showUsers() {
     row($("users"), [u.name || "", u.email || "", u.gender || "",
       u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "", actions]);
   });
+}
+
+const panel = document.createElement("div");
+panel.className = "wrap";
+document.body.append(panel);
+
+async function showMessages(u, reason) {
+  reason = reason || prompt(`Why are you viewing ${u.name}'s private messages?`);
+  if (!reason) return;
+  const { messages } = await api(`/users/${u._id}/messages`, "POST", { reason });
+  panel.textContent = "";
+  const title = document.createElement("h2");
+  title.textContent = `Latest messages: ${u.name}`;
+  const table = document.createElement("table");
+  panel.append(title, table);
+  row(table, ["From", "To", "Message", "Sent", ""]);
+  messages.forEach(m => {
+    const content = document.createElement("span");
+    content.textContent = m.text || (m.location && m.location.lat ? "[location]" : "");
+    if (m.attachment && m.attachment.url) {
+      const link = document.createElement("a");
+      link.href = m.attachment.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = ` [open ${m.kind}]`;
+      content.append(link);
+    }
+    row(table, [m.sender?.name || "Deleted user", m.receiver?.name || "Deleted user", content,
+      new Date(m.createdAt).toLocaleString(),
+      m.deletedForEveryone ? "Deleted" : button("Delete", async () => {
+        if (!confirm("Delete this message for both people?")) return;
+        await api(`/messages/${m._id}`, "DELETE");
+        await showMessages(u, reason);
+      })]);
+  });
+  panel.scrollIntoView();
 }
 
 async function load() {

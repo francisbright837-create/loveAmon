@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const Message = require("../models/Message");
 
 const router = express.Router();
 const hash = s => crypto.createHash("sha256").update(String(s)).digest();
@@ -59,6 +60,24 @@ router.post("/users/:id/suspend", wrap(async (req, res) => {
 router.delete("/users/:id", wrap(async (req, res) => {
   await User.findByIdAndDelete(req.params.id);
   res.json({ message: "User deleted" });
+}));
+
+// A reason is required, and every viewing is recorded in "adminlogs"
+router.post("/users/:id/messages", wrap(async (req, res) => {
+  const reason = String(req.body.reason || "").trim();
+  if (!reason) return res.status(400).json({ message: "A reason is required" });
+  const id = new mongoose.Types.ObjectId(req.params.id);
+  await mongoose.connection.collection("adminlogs").insertOne({ action: "view_messages", user: id, reason, at: new Date() });
+  const messages = await Message.find({ $or: [{ sender: id }, { receiver: id }] })
+    .sort({ createdAt: -1 }).limit(100)
+    .populate("sender receiver", "name").lean();
+  res.json({ messages });
+}));
+
+// Hides the message from both people; the record is kept as evidence
+router.delete("/messages/:id", wrap(async (req, res) => {
+  await Message.findByIdAndUpdate(req.params.id, { deletedForEveryone: true });
+  res.json({ message: "Message deleted" });
 }));
 
 module.exports = router;
