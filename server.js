@@ -86,7 +86,12 @@ mongoose.connect(process.env.MONGO_URI, {
     process.exit(1);
   });
 
-function authMiddleware(req, res, next) {
+async function isSuspended(id) {
+  const _id = new mongoose.Types.ObjectId(id);
+  return !!(await mongoose.connection.collection("users").findOne({ _id, suspended: true }));
+}
+
+async function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(401).json({ message: "No token provided" });
@@ -94,6 +99,7 @@ function authMiddleware(req, res, next) {
   const token = authHeader.split(" ")[1];
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (await isSuspended(decoded.id)) return res.status(403).json({ message: "Account suspended" });
     req.userId = decoded.id;
     next();
   } catch (err) {
@@ -119,23 +125,9 @@ app.use("/api/profile", authMiddleware, profileRoutes);
 app.use("/api/match", authMiddleware, matchRoutes);
 app.use("/api/messages", authMiddleware, messageRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/track", authMiddleware, require("./routes/track"));
 app.use("/api/videos", authMiddleware, videoRoutes);
 app.use("/api/follow", authMiddleware, followRoutes);
-
-// lists for the "followers" and "following" buttons on a profile
-const UserModel = require("./models/User");
-async function followList(req, res, field) {
-  try {
-    const u = await UserModel.findById(req.params.userId).select(field).populate(field, "name profilePicture bio").lean();
-    if (!u) return res.status(404).json({ message: "User not found" });
-    res.json((u[field] || []).filter(Boolean).map(x => ({ _id: x._id, name: x.name, profilePicture: x.profilePicture || "", bio: x.bio || "" })));
-  } catch (err) {
-    console.error("Follow list error:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-}
-app.get("/api/follow/:userId/followers", authMiddleware, (req, res) => followList(req, res, "followers"));
-app.get("/api/follow/:userId/following", authMiddleware, (req, res) => followList(req, res, "following"));
 app.use("/api/chat", authMiddleware, chatRoutes);
 app.use("/api/calls", authMiddleware, callRoutes);
 app.use("/api/ai", authMiddleware, aiRoutes);
@@ -169,11 +161,14 @@ const io = new Server(server, {
   cors: { origin: allowedOrigins, credentials: true }
 });
 
-io.use((socket, next) => {
+app.set("io", io);
+
+io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error("No token"));
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (await isSuspended(decoded.id)) return next(new Error("Account suspended"));
     socket.userId = decoded.id;
     next();
   } catch (err) {

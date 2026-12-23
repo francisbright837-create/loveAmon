@@ -78,6 +78,10 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
+    if (user.get("suspended")) {
+      return res.status(403).json({ message: "Account suspended" });
+    }
+
     const token = jwt.sign(
       { id: user._id },
       process.env.JWT_SECRET,
