@@ -1,10 +1,32 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LoveConnect Admin</title>
-<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;max-width:900px;margin:auto;padding:16px}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #8884;text-align:left}.wrap{overflow-x:auto}button,input{padding:8px;margin:2px}</style></head>
-<body><h1>Admin</h1>
-<input id="key" type="password" placeholder="Admin key"><button id="load">Open dashboard</button>
-<p id="msg"></p><p id="stats"></p>
-<h2>Most used (last 30 days)</h2><div class="wrap"><table id="features"></table></div>
-<h2>Users</h2><input id="search" placeholder="Search name or email"><div class="wrap"><table id="users"></table></div>
-<script src="admin.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LoveConnect Admin</title>
+  <style>
+    :root { color-scheme: light dark }
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: auto; padding: 16px }
+    table { width: 100%; border-collapse: collapse }
+    td, th { padding: 8px; border-bottom: 1px solid #8884; text-align: left }
+    .wrap { overflow-x: auto }
+    button, input { padding: 8px; margin: 2px }
+  </style>
+</head>
+<body>
+  <h1>Admin</h1>
+  <input id="key" type="password" autocomplete="new-password" placeholder="Admin key">
+  <button id="load">Open dashboard</button>
+  <p id="msg"></p>
+  <p id="stats"></p>
+
+  <h2>Most used (last 30 days)</h2>
+  <div class="wrap"><table id="features"></table></div>
+
+  <h2>Users</h2>
+  <input id="search" autocomplete="off" placeholder="Search name or email">
+  <div class="wrap"><table id="users"></table></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
