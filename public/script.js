@@ -998,7 +998,7 @@ async function submitComment() {
 // ==================== MATCHING / PROFILES ====================
 
 function followButtons(id, a, b) {
-  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#ffffff22;border:1px solid #ffffff66;font-size:14px;border-radius:20px;';
+  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#fff;color:#222;border:0;font-size:14px;font-weight:600;border-radius:20px;';
   return `<div style="display:flex;gap:10px;justify-content:center;margin:10px 0;"><button onclick="openFollowList('${id}','followers')" style="${st}">👥 ${a} followers</button><button onclick="openFollowList('${id}','following')" style="${st}">➡️ ${b} following</button></div>`;
 }
 

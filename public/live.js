@@ -20,8 +20,7 @@
   .lv-item{display:flex;align-items:center;gap:10px;background:#ffffff1c;border-radius:12px;padding:12px;margin:8px 0}
   .lv-item span{flex:1}.lv-item small{display:block;opacity:.75}
   #lv-stage{flex:1;display:none;position:relative;background:#000;min-height:0;overflow:hidden}
-  #lv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}   /* phones: fill the whole screen */
-  @media (min-width: 900px){#lv-video{object-fit:contain}}   /* laptops: show the whole picture, no big zoom */
+  #lv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}   /* like the phone's own camera: the whole picture, centred, no zoom */   /* laptops: show the whole picture, no big zoom */
   #lv-note{position:absolute;top:48px;left:10px;right:60px;font-size:13px;background:#000a;border-radius:8px;padding:6px 10px;display:none}
   #lv-badge{position:absolute;top:10px;left:10px;background:#e53935;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
   #lv-count{position:absolute;top:10px;right:10px;background:#0009;border-radius:8px;padding:3px 9px;font-size:14px}

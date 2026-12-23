@@ -121,6 +121,21 @@ app.use("/api/messages", authMiddleware, messageRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/videos", authMiddleware, videoRoutes);
 app.use("/api/follow", authMiddleware, followRoutes);
+
+// lists for the "followers" and "following" buttons on a profile
+const UserModel = require("./models/User");
+async function followList(req, res, field) {
+  try {
+    const u = await UserModel.findById(req.params.userId).select(field).populate(field, "name profilePicture bio").lean();
+    if (!u) return res.status(404).json({ message: "User not found" });
+    res.json((u[field] || []).filter(Boolean).map(x => ({ _id: x._id, name: x.name, profilePicture: x.profilePicture || "", bio: x.bio || "" })));
+  } catch (err) {
+    console.error("Follow list error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+app.get("/api/follow/:userId/followers", authMiddleware, (req, res) => followList(req, res, "followers"));
+app.get("/api/follow/:userId/following", authMiddleware, (req, res) => followList(req, res, "following"));
 app.use("/api/chat", authMiddleware, chatRoutes);
 app.use("/api/calls", authMiddleware, callRoutes);
 app.use("/api/ai", authMiddleware, aiRoutes);
