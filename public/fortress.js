@@ -483,12 +483,12 @@ const SAVE='fortress-save-v1';
 const loadSave=()=>{try{return JSON.parse(localStorage.getItem(SAVE))||{}}catch(e){return{}}};
 const writeSave=n=>{try{localStorage.setItem(SAVE,JSON.stringify({level:n,souls:P.souls}))}catch(e){}};
 const DESIGNS=[
- {id:'knight',name:'Classic Knight',armor:0x6c7484,trim:0xc4c8d4,plate:0x333947,skin:0xcaa88a,cape:0x1f45c8,plume:0x1f45c8,blade:0x2a4a9a,bladeCol:0xdfe6f4,scale:1.05,mt:.85},
- {id:'shadow',name:'Shadow Knight',armor:0x17141f,trim:0x5a18d0,plate:0x100d18,skin:0xb08f7a,cape:0x2a1060,plume:0x5a18d0,blade:0x6a1aff,bladeCol:0xc0a0ff,scale:1.02,mt:.8},
- {id:'paladin',name:'Holy Knight',armor:0xe6dfce,trim:0xc8922e,plate:0xb9ae96,skin:0xd8b494,cape:0xf0e8d6,plume:0xe0b040,blade:0xb8861a,bladeCol:0xffe9a8,scale:1.08,mt:.45},
+ {id:'knight',fx:0x3d8bff,fx2:0xff4a3a,name:'Classic Knight',armor:0x6c7484,trim:0xc4c8d4,plate:0x333947,skin:0xcaa88a,cape:0x1f45c8,plume:0x1f45c8,blade:0x2a4a9a,bladeCol:0xdfe6f4,scale:1.05,mt:.85},
+ {id:'shadow',fx:0xa050ff,fx2:0xe0b0ff,name:'Shadow Knight',armor:0x17141f,trim:0x5a18d0,plate:0x100d18,skin:0xb08f7a,cape:0x2a1060,plume:0x5a18d0,blade:0x6a1aff,bladeCol:0xc0a0ff,scale:1.02,mt:.8},
+ {id:'paladin',fx:0xffd24a,fx2:0xfff4d0,name:'Holy Knight',armor:0xe6dfce,trim:0xc8922e,plate:0xb9ae96,skin:0xd8b494,cape:0xf0e8d6,plume:0xe0b040,blade:0xb8861a,bladeCol:0xffe9a8,scale:1.08,mt:.45},
  {id:'ranger',name:'Forest Warden',armor:0x2d4a2d,trim:0x9ac46a,skin:0xb89070,cape:0x2c5a2c,plume:0x9ac46a,blade:0x2a7a3a,bladeCol:0xd0e8d0,scale:1.0,mt:.6},
  {id:'frost',name:'Frost Guard',armor:0x9fb4cc,trim:0xe8f4ff,skin:0xe0c8b8,cape:0x2a6aa0,plume:0xbfe0ff,blade:0x3aa0ff,bladeCol:0xe8f8ff,scale:1.04,mt:.5},
- {id:'crimson',name:'Dark Knight',armor:0x1c1a20,trim:0xa0202c,plate:0x121016,skin:0x9a7a6a,cape:0x8a1420,plume:0xb0202c,blade:0xc01820,bladeCol:0xff9a90,scale:1.08,mt:.8}];
+ {id:'crimson',fx:0xff2a2a,fx2:0xffc0a0,name:'Dark Knight',armor:0x1c1a20,trim:0xa0202c,plate:0x121016,skin:0x9a7a6a,cape:0x8a1420,plume:0xb0202c,blade:0xc01820,bladeCol:0xff9a90,scale:1.08,mt:.8}];
 let DES=DESIGNS[0];
 const hm={armor:plain(DES.armor,.35,.85),trim:plain(DES.trim,.4,.8),skin:plain(DES.skin,.8)};
 const hero=makeRig({armor:hm.armor,trim:hm.trim,skin:hm.skin,samurai:true,sword:true,cape:true,scale:DES.scale,capeCol:DES.cape,plume:DES.plume,eye:0xff3a2a});
@@ -650,7 +650,8 @@ function startAttack(){const S=P.S;if(P.dead||S.roll||S.hit>0||transitioning||P.
   if(P.st<A.st*.7)return;if(!P.lock)aimAssist();
   P.st-=A.st;P.stT=.7;S.at={t:0,dur:A.dur*P.atk,kind,ci,A,heavy:!!A.heavy,hits:new Set()}}
 function roll(){const S=P.S;if(P.dead||S.roll||S.hit>0||P.st<20||transitioning||P.fly)return;P.st-=20;P.stT=.7;S.at=null;
-  const m=moveInput();let d=Math.hypot(m[0],m[1])>.1?m:fwd(S.face);const l=Math.hypot(d[0],d[1])||1;S.roll={t:0,dur:.55,dx:d[0]/l,dz:d[1]/l};P.iframe=.5;S.face=heading(S.roll.dx,S.roll.dz)}
+  const m=moveInput();let d=Math.hypot(m[0],m[1])>.1?m:fwd(S.face);const l=Math.hypot(d[0],d[1])||1;S.roll={t:0,dur:.55,dx:d[0]/l,dz:d[1]/l};P.iframe=.5;S.face=heading(S.roll.dx,S.roll.dz);
+  ring(P.pos,1.8,DES.fx,.35);for(let i=0;i<6;i++)puff(P.pos.clone().add(new T.Vector3(rand(-.5,.5),.9,rand(-.5,.5))),DES.fx,1.3,.5,.6)}
 function moveInput(){let f=(key.KeyW||key.ArrowUp?1:0)-(key.KeyS||key.ArrowDown?1:0)-joy.y,r=(key.KeyD||key.ArrowRight?1:0)-(key.KeyA||key.ArrowLeft?1:0)+joy.x;
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);let x=fx*f+rx*r,z=fz*f+rz*r;const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}return[x,z]}
 function sparkFx(pos,big){for(let i=0;i<(big?7:4);i++)puff(pos.clone().add(new T.Vector3(rand(-.3,.3),rand(-.2,.3),rand(-.3,.3))),i%2?0xffe8a0:0xffffff,big?1.1:.7,.35,rand(1,3));
@@ -687,7 +688,12 @@ function quake(){const f=fwd(P.S.face),c=new T.Vector3(P.pos.x+f[0]*1.8,P.pos.y,
 function crescent(col,r0,r1,arc){return new T.Mesh(new T.RingGeometry(r0,r1,28,1,Math.PI/2-arc/2,arc),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.9,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))}
 function puff(pos,col,size,dur,rise){const s=new T.Sprite(softMat.clone());s.material.color.setHex(col);s.position.copy(pos);addFx(s,dur,(u,o)=>{o.scale.setScalar(size*(1-u*.5));o.position.y+=rise*.016;o.material.opacity=1-u})}
 // every swing shows the powers you own: wind crescent (+ a wind slash that flies out), fire arc, lightning bolts
-function slashFx(){const S=P.S,f=fwd(S.face),W=powers.has('swift'),F=powers.has('fire'),B=powers.has('bolt');if(!W&&!F&&!B)return;
+function baseSlash(){const S=P.S,f=fwd(S.face),ci=S.at.ci||0,big=S.at.heavy?1.3:1,col=ci%2?DES.fx2:DES.fx,dir=ci%2?-1:1,face=S.face;
+  const g=new T.Group(),th=new T.Group(),a=crescent(col,1.5*big,2.1*big,2.8),b=crescent(0xffffff,1.85*big,2.02*big,2.4);
+  a.rotation.x=b.rotation.x=-Math.PI/2;th.add(a,b);th.rotation.z=dir*.42;g.add(th);g.position.set(P.pos.x,P.pos.y+1.15,P.pos.z);
+  addFx(g,.34,(u,o)=>{const e=easeOut(u);o.rotation.y=face+dir*(.95-1.9*e);o.scale.setScalar(.85+.4*e);a.material.opacity=.85*(1-u);b.material.opacity=1-u});
+  for(let i=0;i<5;i++){const ph=(i/4-.5)*2.4,c=Math.cos(ph),sn=Math.sin(ph);puff(new T.Vector3(P.pos.x+(f[0]*c-f[1]*sn)*1.9*big,P.pos.y+1.1,P.pos.z+(f[0]*sn+f[1]*c)*1.9*big),col,1.1,.4,1)}}
+function slashFx(){const S=P.S,f=fwd(S.face),W=powers.has('swift'),F=powers.has('fire'),B=powers.has('bolt');baseSlash();if(!W&&!F&&!B)return;
   const cols=[];if(W)cols.push(0xd8f4ff);if(F)cols.push(0xff7a20);if(B)cols.push(0x9fd0ff);
   const side=S.at.kind===1||S.at.kind===4,big=S.at.heavy?1.35:1;
   cols.forEach((c,i)=>{const g=new T.Group(),r=(1.55+i*.3)*big,m=crescent(c,r-.17,r,side?1.9:2.3);g.add(m);
