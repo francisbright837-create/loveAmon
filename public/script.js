@@ -217,7 +217,7 @@ async function doLogin(email, password) {
 
 // ==================== SHOW APP ====================
 
-function showApp() {
+async function showApp() {
   const authSection = document.getElementById('auth-section');
   const app = document.getElementById('app');
   if (!authSection || !app) return;
@@ -225,7 +225,22 @@ function showApp() {
   authSection.style.display = 'none';
   app.style.display = 'block';
 
-  const hasProfile = currentUser && currentUser.profilePicture;
+  let hasProfile = currentUser && (currentUser.profilePicture || currentUser.bio);
+
+  // ask the server, because the copy saved in this browser can be out of date
+  if (!hasProfile) {
+    try {
+      const res = await fetch(API_URL + '/profile/me', { headers: { 'Authorization': 'Bearer ' + token } });
+      if (res.ok) {
+        const me = await res.json();
+        currentUser = { ...currentUser, profilePicture: me.profilePicture || '', bio: me.bio || '' };
+        localStorage.setItem('user', JSON.stringify(currentUser));
+        hasProfile = currentUser.profilePicture || currentUser.bio;
+      }
+    } catch (e) {
+      console.error('Could not check profile:', e);
+    }
+  }
 
   hideAllScreens();
 
@@ -316,7 +331,7 @@ async function saveProfile() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Failed to save profile');
 
-    currentUser = { ...currentUser, ...data };
+    currentUser = { ...currentUser, ...(data.user || data) };
     localStorage.setItem('user', JSON.stringify(currentUser));
 
     hideMessage();
@@ -998,7 +1013,7 @@ async function submitComment() {
 // ==================== MATCHING / PROFILES ====================
 
 function followButtons(id, a, b) {
-  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#fff;color:#222;border:0;font-size:14px;font-weight:600;border-radius:20px;';
+  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#ffffff22;border:1px solid #ffffff66;font-size:14px;border-radius:20px;';
   return `<div style="display:flex;gap:10px;justify-content:center;margin:10px 0;"><button onclick="openFollowList('${id}','followers')" style="${st}">👥 ${a} followers</button><button onclick="openFollowList('${id}','following')" style="${st}">➡️ ${b} following</button></div>`;
 }
 
