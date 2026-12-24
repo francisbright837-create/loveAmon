@@ -300,11 +300,7 @@
     WORLD_PARKED_CARS.forEach(c => { const m = makeCar(c.e); m.position.set(c.x / S, 0, c.y / S); m.rotation.y = -Math.PI / 2; m.userData.anchor = { x: c.x, y: c.y }; scene.add(m); pickables.push(m); parked.push(m); });
     WORLD_TRAFFIC.forEach(c => { const m = makeCar(c.e); scene.add(m); traffic.push({ c, m }); });
     // camera controls: Q/E or the two buttons turn the view, mouse wheel zooms, WASD / arrows walk
-    const mk = (txt, left, f) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'position:absolute;bottom:84px;' + left + ';z-index:4;width:44px;height:44px;margin:0;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;max-width:none'; b.onclick = f; stage.appendChild(b); return b; };
-    const touch = matchMedia('(pointer:coarse)').matches, pos = n => (touch ? 'right:' : 'left:') + (12 + n * 50) + 'px';   // phones: camera buttons on the right, joystick on the left
-    mk('⟲', pos(0), () => { yaw -= .5; }); mk('⟳', pos(1), () => { yaw += .5; });
-    const spinBtn = mk('🔄', pos(2), () => { spin = !spin; spinBtn.style.background = spin ? '#ff4d8d' : 'rgba(0,0,0,.45)'; spinBtn.setAttribute('aria-pressed', spin); });   // 360° view: tap to start turning around, tap again to stop
-    spinBtn.title = '360° view'; spinBtn.setAttribute('aria-label', '360 degree view');
+    const touch = matchMedia('(pointer:coarse)').matches;
     if (touch) {
       // thumb joystick on the left (like a console game): push to walk, release to stop
       const base = document.createElement('div'), knob = document.createElement('div');

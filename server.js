@@ -17,12 +17,15 @@ const app = express();
 const server = http.createServer(app);
 
 app.use(helmet({
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },   // needed for the Google popup
   // lets map tile servers see which site is asking (OpenStreetMap blocks requests without it)
   referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   contentSecurityPolicy: {
     directives: {
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-      "script-src": ["'self'", "https://cdnjs.cloudflare.com", "'wasm-unsafe-eval'"],   // wasm = camera AI
+      "script-src": ["'self'", "https://accounts.google.com/gsi/client", "https://cdnjs.cloudflare.com", "'wasm-unsafe-eval'"],   // wasm = camera AI
+      "frame-src": ["'self'", "https://accounts.google.com/gsi/"],
+      "connect-src": ["'self'", "https://accounts.google.com/gsi/"],
       "script-src-attr": ["'unsafe-inline'"],
       "img-src": [
         "'self'",
@@ -121,6 +124,7 @@ const appearanceRoutes = require("./routes/appearance");
 const fortressRoutes = require("./routes/fortress");
 
 app.use("/api/auth", authRoutes);
+app.use("/api/google", require("./routes/google"));
 app.use("/api/profile", authMiddleware, profileRoutes);
 app.use("/api/match", authMiddleware, matchRoutes);
 app.use("/api/messages", authMiddleware, messageRoutes);
