@@ -297,7 +297,15 @@
     const title = $('lv-name').value;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Your browser cannot use the camera here.'); return; }
     try { stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: 'user' }, camSize()), audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch (e) { alert('Please allow the camera and microphone to go live.'); return; }
+    catch (e) {
+      const reasons = {
+        NotAllowedError: 'Camera or microphone is blocked. Allow both in your browser and Windows settings.',
+        NotFoundError: 'No camera or microphone was found on this device.',
+        NotReadableError: 'The camera or microphone could not start. Close other apps using it.'
+      };
+      alert(reasons[e.name] || 'Could not start the camera: ' + e.name);
+      return;
+    }
     role = 'host'; unzoom(stream.getVideoTracks()[0]);
     socket().emit('live:start', { title }, r => {
       if (!r || !r.ok) { cleanup(); alert('Could not start the live.'); return; }
