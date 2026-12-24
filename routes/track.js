@@ -2,7 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const router = express.Router();
 
-const FEATURES = ["app_open", "matching", "messages", "videos", "profile", "world", "map", "camera"];
+const FEATURES = ["app_open", "matching", "messages", "videos", "profile", "world", "map", "camera", "fortress"];
 
 router.post("/", async (req, res) => {
   const { feature } = req.body;
