@@ -58,13 +58,14 @@
     for (let i = 0; i < 6; i++) { const f = add(g, GEO.cone, M(0x3da35a), Math.cos(i) * .45 * k, 2.65 * k, Math.sin(i) * .45 * k); f.scale.set(.12 * k, .9 * k, .4 * k); f.rotation.set(0, -i, Math.PI / 2.4); }
     scene.add(g);
   }
-  function smallThing(e, x, z, s) {
-    const k = s / 36, g = new T.Group(); g.position.set(x, 0, z);
+  function smallThing(e, x, z, s, rot) {
+    const k = s / 36, g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot || 0;   // chairs turn to face their table
     if (e === '🌷' || e === '🌼') { const c = e === '🌷' ? [0xe5368f, 0xff6fb5][hash(x + z) % 2] : 0xffd23f;
       for (let i = 0; i < 3; i++) { add(g, GEO.cyl, M(0x3d9a4a), i * .15 - .15, .15, 0, false).scale.set(.02, .3, .02); add(g, GEO.sph, M(c), i * .15 - .15, .34, 0, false).scale.set(.1, .1, .1); } }
     else if (e === '⛱️') { add(g, GEO.cyl, M(0xffffff), 0, .8, 0).scale.set(.04, 1.6, .04); add(g, GEO.cone, M([0xe53935, 0x1e88e5, 0xfdd835][hash(x) % 3]), 0, 1.65, 0).scale.set(.9, .45, .9); }
     else if (e === '🐚') add(g, GEO.sph, M(0xffb7c5), 0, .06, 0, false).scale.set(.14, .08, .14);
     else if (e === '🪴') { add(g, GEO.cyl, M(0xc0683a), 0, .22, 0).scale.set(.28, .44, .28); add(g, GEO.sph, M(0x3da35a), 0, .62, 0).scale.set(.3, .3, .3); }
+    else if (e === '🍽️') { add(g, GEO.cyl, M(0xd2a96a), 0, .62, 0).scale.set(.62, .07, .62); add(g, GEO.cyl, M(0x8a5a33), 0, .3, 0).scale.set(.08, .6, .08); add(g, GEO.cyl, M(0x8a5a33), 0, .02, 0).scale.set(.3, .04, .3); add(g, GEO.cyl, M(0xffffff), 0, .68, 0, false).scale.set(.1, .1, .1); }   // a small round table
     else if (e === '🪑') { box(g, .6, .1, .6, 0x8a5a33, 0, .45, 0); box(g, .6, .55, .08, 0x8a5a33, 0, .75, .26); [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].forEach(p => box(g, .07, .45, .07, 0x6f4526, p[0], .22, p[1])); }
     scene.add(g);
   }
@@ -295,12 +296,18 @@
     WORLD_BUILDINGS.forEach(building);
     WORLD_DECOR.forEach(d => {
       const x = d.x / S, z = d.y / S, k = d.s / 56;
-      if (d.e === '🌳') tree(x, z, k * 1.1, 'oak'); else if (d.e === '🌲') tree(x, z, k * 1.1, 'pine'); else if (d.e === '🌴') palm(x, z, k * 1.1); else smallThing(d.e, x, z, d.s);
+      if (d.e === '🌳') tree(x, z, k * 1.1, 'oak'); else if (d.e === '🌲') tree(x, z, k * 1.1, 'pine'); else if (d.e === '🌴') palm(x, z, k * 1.1); else smallThing(d.e, x, z, d.s, d.rot);
     });
     WORLD_PARKED_CARS.forEach(c => { const m = makeCar(c.e); m.position.set(c.x / S, 0, c.y / S); m.rotation.y = -Math.PI / 2; m.userData.anchor = { x: c.x, y: c.y }; scene.add(m); pickables.push(m); parked.push(m); });
     WORLD_TRAFFIC.forEach(c => { const m = makeCar(c.e); scene.add(m); traffic.push({ c, m }); });
     // camera controls: Q/E or the two buttons turn the view, mouse wheel zooms, WASD / arrows walk
-    const touch = matchMedia('(pointer:coarse)').matches;
+    const mk = (txt, left, f) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'position:absolute;bottom:84px;' + left + ';z-index:4;width:44px;height:44px;margin:0;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;max-width:none'; b.onclick = f; stage.appendChild(b); return b; };
+    const touch = matchMedia('(pointer:coarse)').matches, pos = n => (touch ? 'right:' : 'left:') + (12 + n * 50) + 'px';   // phones: camera buttons on the right, joystick on the left
+    if (!touch) {   // computers only: on phones you drag the right side of the screen to turn the view
+        mk('⟲', pos(0), () => { yaw -= .5; }); mk('⟳', pos(1), () => { yaw += .5; });
+        const spinBtn = mk('🔄', pos(2), () => { spin = !spin; spinBtn.style.background = spin ? '#ff4d8d' : 'rgba(0,0,0,.45)'; spinBtn.setAttribute('aria-pressed', spin); });   // 360° view: tap to start turning around, tap again to stop
+        spinBtn.title = '360° view'; spinBtn.setAttribute('aria-label', '360 degree view');
+    }
     if (touch) {
       // thumb joystick on the left (like a console game): push to walk, release to stop
       const base = document.createElement('div'), knob = document.createElement('div');

@@ -217,7 +217,7 @@ async function doLogin(email, password) {
 
 // ==================== SHOW APP ====================
 
-async function showApp() {
+function showApp() {
   const authSection = document.getElementById('auth-section');
   const app = document.getElementById('app');
   if (!authSection || !app) return;
@@ -225,22 +225,7 @@ async function showApp() {
   authSection.style.display = 'none';
   app.style.display = 'block';
 
-  let hasProfile = currentUser && (currentUser.profilePicture || currentUser.bio);
-
-  // ask the server, because the copy saved in this browser can be out of date
-  if (!hasProfile) {
-    try {
-      const res = await fetch(API_URL + '/profile/me', { headers: { 'Authorization': 'Bearer ' + token } });
-      if (res.ok) {
-        const me = await res.json();
-        currentUser = { ...currentUser, profilePicture: me.profilePicture || '', bio: me.bio || '' };
-        localStorage.setItem('user', JSON.stringify(currentUser));
-        hasProfile = currentUser.profilePicture || currentUser.bio;
-      }
-    } catch (e) {
-      console.error('Could not check profile:', e);
-    }
-  }
+  const hasProfile = currentUser && currentUser.profilePicture;
 
   hideAllScreens();
 
@@ -331,7 +316,7 @@ async function saveProfile() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Failed to save profile');
 
-    currentUser = { ...currentUser, ...(data.user || data) };
+    currentUser = { ...currentUser, ...data };
     localStorage.setItem('user', JSON.stringify(currentUser));
 
     hideMessage();
@@ -1013,7 +998,7 @@ async function submitComment() {
 // ==================== MATCHING / PROFILES ====================
 
 function followButtons(id, a, b) {
-  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#ffffff22;border:1px solid #ffffff66;font-size:14px;border-radius:20px;';
+  const st = 'width:auto;max-width:none;margin:0;padding:8px 16px;background:#fff;color:#222;border:0;font-size:14px;font-weight:600;border-radius:20px;';
   return `<div style="display:flex;gap:10px;justify-content:center;margin:10px 0;"><button onclick="openFollowList('${id}','followers')" style="${st}">👥 ${a} followers</button><button onclick="openFollowList('${id}','following')" style="${st}">➡️ ${b} following</button></div>`;
 }
 
@@ -2524,11 +2509,23 @@ const WORLD_PARKED_CARS = [];   // no cars on the map
 const WORLD_TRAFFIC = [];   // (no cars drive on the real map yet)
 
 const WORLD_DECOR = BLANTYRE.trees.filter((_, i) => i % 9 === 0).map(([x, y, k]) => ({ e: k ? '🌲' : '🌳', x, y, s: 56 }))   // just a few trees
-  .concat(WORLD_BUILDINGS.flatMap(b => {                                                                                   // and chairs outside the buildings
-    const ch = [[b.x + b.w * .2, b.y + b.h + 48], [b.x + b.w * .8, b.y + b.h + 48]];
-    if (b.label === 'Café' || b.label === 'Pizza') ch.push([b.x - 45, b.y + b.h / 2], [b.x + b.w + 45, b.y + b.h / 2], [b.x + b.w / 2, b.y + b.h + 90]);
-    return ch.map(([x, y]) => ({ e: '🪑', x: Math.round(x), y: Math.round(y), s: 36 }));
-  }));
+  .concat((() => {                      // little round tables with chairs all around, so people can sit down and talk
+    const out = [];
+    const tableSet = (cx, cy, n) => {
+      if (worldBlocked(cx, cy)) return;
+      out.push({ e: '🍽️', x: Math.round(cx), y: Math.round(cy), s: 36 });
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + .6, x = cx + Math.cos(a) * 46, y = cy + Math.sin(a) * 46;
+        out.push({ e: '🪑', x: Math.round(x), y: Math.round(y), s: 36, rot: Math.atan2(-(cx - x), -(cy - y)) });
+      }
+    };
+    WORLD_BUILDINGS.forEach(b => {
+      tableSet(b.x + b.w / 2, b.y + b.h + 95, 4);
+      if (b.label === 'Café' || b.label === 'Pizza' || b.label === 'Shop') { tableSet(b.x - 20, b.y + b.h + 90, 4); tableSet(b.x + b.w + 20, b.y + b.h + 90, 4); }
+    });
+    ['plaza', 'chichiri', 'limbe', 'chemusa', 'kanjedza'].forEach(k => { const p = WORLD_PLACES[k]; if (p) { tableSet(p.x - 90, p.y + 50, 4); tableSet(p.x + 90, p.y + 50, 4); } });
+    return out;
+  })());
 
 function worldBlocked(x, y) {
   if (worldRoom !== 'town' && window.worldRoomBlocked) return window.worldRoomBlocked(x, y);   // furniture + walls of the room you are in

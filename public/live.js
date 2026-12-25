@@ -20,7 +20,7 @@
   .lv-item{display:flex;align-items:center;gap:10px;background:#ffffff1c;border-radius:12px;padding:12px;margin:8px 0}
   .lv-item span{flex:1}.lv-item small{display:block;opacity:.75}
   #lv-stage{flex:1;display:none;position:relative;background:#000;min-height:0;overflow:hidden}
-  #lv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}   /* like the phone's own camera: the whole picture, centred, no zoom */   /* laptops: show the whole picture, no big zoom */
+  #lv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}   /* the camera fills the whole screen */   /* laptops: show the whole picture, no big zoom */
   #lv-note{position:absolute;top:48px;left:10px;right:60px;font-size:13px;background:#000a;border-radius:8px;padding:6px 10px;display:none}
   #lv-badge{position:absolute;top:10px;left:10px;background:#e53935;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
   #lv-count{position:absolute;top:10px;right:10px;background:#0009;border-radius:8px;padding:3px 9px;font-size:14px}
@@ -114,7 +114,7 @@
   }
   function applyOut() {
     if (!stream || !outStream) return;
-    const any = fx.avatar || fx.filter !== 'none' || fx.voice !== 'normal';
+    const any = !!fx.avatar || fx.filter !== 'none' || fx.voice !== 'normal';
     ensureFx(any);
     const vt = any && canvasTrack ? canvasTrack : stream.getVideoTracks()[0];
     const at = fx.voice !== 'normal' && voiceDest ? voiceDest.stream.getAudioTracks()[0] : stream.getAudioTracks()[0];
@@ -139,7 +139,7 @@
     const mic = stream.getAudioTracks()[0]; if (!mic) return;
     if (!actx) {
       actx = new (window.AudioContext || window.webkitAudioContext)();
-      micSrc = actx.createMediaStreamSource(new MediaStream([mic]));
+      micSrc = actx.createMediaStreamSource(new MediaStream([mic.clone()]));   // a copy, so the real microphone keeps going to your viewers
       analyser = actx.createAnalyser(); analyser.fftSize = 512; micSrc.connect(analyser); lvBuf = new Uint8Array(analyser.fftSize);
     }
     if (actx.state === 'suspended') actx.resume().catch(() => {});
@@ -150,13 +150,13 @@
     if (on && !fxRun) {
       camVideo = document.createElement('video'); camVideo.muted = true; camVideo.playsInline = true; camVideo.autoplay = true;
       camVideo.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0;pointer-events:none';
-      ov.appendChild(camVideo); camVideo.srcObject = stream; camVideo.play().catch(() => {});
+      ov.appendChild(camVideo); camVideo.srcObject = new MediaStream(stream.getVideoTracks()); camVideo.play().catch(() => {});
       cv = document.createElement('canvas'); cv.width = 720; cv.height = 960; g2 = cv.getContext('2d');
       camVideo.onloadedmetadata = () => { const w = camVideo.videoWidth, h = camVideo.videoHeight; if (w && h) { const k = Math.min(1, 960 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k); } };
       canvasTrack = cv.captureStream(30).getVideoTracks()[0];
       fxRun = true; raf = requestAnimationFrame(frame);
     } else if (!on && fxRun) stopFx();
-    if (on) ensureAudio();
+    if (on) { ensureAudio(); loadSeg(); }
   }
   function stopFx() {
     fxRun = false; cancelAnimationFrame(raf);
@@ -164,6 +164,34 @@
     if (camVideo) { camVideo.srcObject = null; camVideo.remove(); camVideo = null; }
     try { if (actx) actx.close(); } catch (e) {}
     actx = analyser = shifter = voiceDest = micSrc = face = null;
+    try { if (seg) seg.close(); } catch (e) {} seg = null; segBusy = false; track = null;
+  }
+  // ---- follows your body: the phone's person-cutout AI (already on your server) tells us where your head is ----
+  let seg = null, segBusy = false, segLoading = false, lastSeg = 0, track = null, tCanvas = null, tCtx = null;
+  async function loadSeg() {
+    if (seg || segLoading) return; segLoading = true;
+    try {
+      if (!window.SelfieSegmentation) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '/vendor/selfie/selfie_segmentation.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      const sg = new window.SelfieSegmentation({ locateFile: f => '/vendor/selfie/' + f });
+      sg.setOptions({ modelSelection: 1 }); sg.onResults(onSeg); await sg.initialize(); seg = sg;
+    } catch (e) { console.warn('body tracking not available', e); }
+    segLoading = false;
+  }
+  function onSeg(r) {
+    const m = r.segmentationMask; if (!m || !cv) return;
+    const w = 80, h = Math.max(30, Math.round(80 * (m.height || 1) / (m.width || 1)));
+    tCanvas = tCanvas || document.createElement('canvas'); tCanvas.width = w; tCanvas.height = h;
+    tCtx = tCtx || tCanvas.getContext('2d', { willReadFrequently: true });
+    tCtx.clearRect(0, 0, w, h); tCtx.drawImage(m, 0, 0, w, h);
+    const d = tCtx.getImageData(0, 0, w, h).data, rows = [];
+    for (let y = 0; y < h; y++) { let mn = w, mx = -1, n = 0; for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) { n++; if (x < mn) mn = x; if (x > mx) mx = x; } rows.push(n > 2 ? [mn, mx] : null); }
+    const top = rows.findIndex(Boolean); if (top < 0) return;
+    let last = top; rows.forEach((q, i) => { if (q) last = i; });
+    const band = Math.max(4, Math.round((last - top) * .35)); let hw = 0, cxs = 0, c = 0;
+    for (let y = top; y < Math.min(h, top + band); y++) { const q = rows[y]; if (!q) continue; hw = Math.max(hw, q[1] - q[0] + 1); cxs += (q[0] + q[1]) / 2; c++; }
+    if (!c) return;
+    const kx = cv.width / w, ky = cv.height / h, nx = { cx: cxs / c * kx, top: top * ky, w: hw * kx };
+    track = track ? { cx: track.cx + (nx.cx - track.cx) * .4, top: track.top + (nx.top - track.top) * .4, w: track.w + (nx.w - track.w) * .4 } : nx;
   }
   function level() {
     if (!analyser) return 0;
@@ -177,38 +205,69 @@
     if (t - lastDraw < 33) return; lastDraw = t;
     const W = cv.width, H = cv.height; let head;
     lvl = lvl * .6 + level() * .4;
+    if (seg && !segBusy && camVideo.readyState >= 2 && t - lastSeg > 100) { segBusy = true; lastSeg = t; seg.send({ image: camVideo }).catch(() => {}).then(() => { segBusy = false; }); }
     if (fx.avatar) head = drawAvatar(g2, W, H, t, lvl);
     else { g2.fillStyle = '#000'; g2.fillRect(0, 0, W, H); if (camVideo.readyState >= 2) g2.drawImage(camVideo, 0, 0, W, H); head = faceBox(W, H, t); }
     if (fx.filter !== 'none') drawFilter(g2, head, t);
     drawTag(g2, W, H);
   }
-  function faceBox(W, H, t) {   // where the face is: the phone's face detector when it has one, otherwise the middle of the picture
+  function faceBox(W, H, t) {   // where the face is: the body tracker, then the phone's face detector, otherwise the middle of the picture
+    if (track) return { x: track.cx - track.w / 2, y: track.top, w: track.w, h: track.w * 1.2 };
     if ('FaceDetector' in window) {
       detector = detector || new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
       if (t - lastDet > 200 && camVideo.readyState >= 2) { lastDet = t; detector.detect(camVideo).then(f => { if (f[0]) { const b = f[0].boundingBox, k = W / camVideo.videoWidth; face = { x: b.x * k, y: b.y * k, w: b.width * k, h: b.height * k }; } }).catch(() => {}); }
     }
     return face || { x: W * .27, y: H * .22, w: W * .46, h: W * .5 };
   }
+  // ---- characters the streamer can pick (all drawn on the phone; none looks like a real person) ----
+  const CHARS = {
+    style: null,
+    animegirl: { skin: '#ffe3d3', hair: '#ff6fb5', hairStyle: 'twin', eyes: 'anime', iris: '#7b61ff', shirt: '#ff7aa8', blush: 1 },
+    animeboy: { skin: '#ffe3d3', hair: '#2b3a8c', hairStyle: 'spiky', eyes: 'anime', iris: '#1e88e5', shirt: '#2b2b33' },
+    cat: { skin: '#f5a04a', ears: 'cat', eyes: 'dot', whiskers: 1, nose: '#e8737b', shirt: '#7b61ff', blush: 1 },
+    bunny: { skin: '#f7f1f1', ears: 'bunny', eyes: 'dot', nose: '#ffb3c6', shirt: '#4fc3f7', blush: 1 },
+    panda: { skin: '#ffffff', ears: 'panda', eyes: 'panda', nose: '#222', shirt: '#43a047' },
+    robot: { skin: '#b9c3cf', shape: 'box', eyes: 'robot', antenna: 1, shirt: '#455a64', mouth: '#222' },
+    alien: { skin: '#7ed67e', eyes: 'alien', shirt: '#5e35b1', tall: 1 }
+  };
+  function myStyleChar() {
+    const L = window.LOOK, hx = n => '#' + n.toString(16).padStart(6, '0'); let look = {};
+    try { const u = typeof worldUsers !== 'undefined' && worldUsers[currentUser.id]; look = L ? L.cleanLook((u && u.look) || L.defaultFor(currentUser.id, true)) : {}; } catch (e) {}
+    return { skin: hx(L ? L.SKINS[look.skin] : 0xf1c9a5), hair: hx(L ? L.HAIR[look.hair] : 0x3b2314), shirt: hx(L ? L.COLORS[look.topColor] : 0x1e88e5), hairStyle: (look.gender === 'girl' || look.hairStyle === 'long') ? 'long' : 'short', eyes: 'dot' };
+  }
   function drawAvatar(g, W, H, t, lv) {
-    const L = window.LOOK, hx = n => '#' + n.toString(16).padStart(6, '0');
-    let look = {}; try { const u = typeof worldUsers !== 'undefined' && worldUsers[currentUser.id]; look = L ? L.cleanLook((u && u.look) || L.defaultFor(currentUser.id, true)) : {}; } catch (e) {}
-    const skin = hx(L ? L.SKINS[look.skin] : 0xf1c9a5), hair = hx(L ? L.HAIR[look.hair] : 0x3b2314), top = hx(L ? L.COLORS[look.topColor] : 0x1e88e5);
+    const c = CHARS[fx.avatar] || myStyleChar();
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#2b5cff'); bg.addColorStop(1, '#0a2a66'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    const R = Math.min(W * .24, H * .17), cx = W / 2, cy = H * .42 + Math.sin(t / 400) * 4 - lv * 6;
-    g.fillStyle = top; g.fillRect(cx - R * 1.5, cy + R * 1.2, R * 3, H);                                                   // shoulders
-    g.fillStyle = skin; g.fillRect(cx - R * .28, cy + R * .7, R * .56, R * .6);                                              // neck
-    if (look.gender === 'girl' || look.hairStyle === 'long') { g.fillStyle = hair; g.beginPath(); g.ellipse(cx, cy + R * .35, R * 1.12, R * 1.45, 0, 0, 6.3); g.fill(); }
-    g.fillStyle = skin; g.beginPath(); g.ellipse(cx, cy, R, R * 1.08, 0, 0, 6.3); g.fill();                                  // head
-    g.fillStyle = hair; g.beginPath(); g.ellipse(cx, cy - R * .62, R * 1.02, R * .55, 0, Math.PI, 0); g.fill();              // hair on top
-    const ey = cy - R * .08, blink = (t % 4200) < 140;
-    [-1, 1].forEach(s => {
+    // the character moves with you: left/right, up/down, closer/further (mirrored, like a selfie)
+    let R = W * .24, cx = W / 2, cy = H * .42;
+    if (track) { R = Math.max(W * .12, Math.min(W * .34, track.w * .55)); cx = W - track.cx; cy = track.top + R * 1.05; }
+    cy += Math.sin(t / 400) * 3 - lv * 5;
+    const R2 = c.tall ? R * 1.18 : R, blink = (t % 4200) < 140, ey = cy - R * .08;
+    g.fillStyle = c.shirt; g.fillRect(cx - R * 1.5, cy + R * 1.2, R * 3, H);                                                  // shoulders
+    g.fillStyle = c.skin; g.fillRect(cx - R * .28, cy + R * .7, R * .56, R * .6);                                              // neck
+    if (c.ears === 'cat') [-1, 1].forEach(s => { g.fillStyle = c.skin; g.beginPath(); g.moveTo(cx + s * R * .95, cy - R * .2); g.lineTo(cx + s * R * .75, cy - R * 1.45); g.lineTo(cx + s * R * .15, cy - R * .95); g.fill(); g.fillStyle = '#ffb3c6'; g.beginPath(); g.moveTo(cx + s * R * .8, cy - R * .5); g.lineTo(cx + s * R * .72, cy - R * 1.2); g.lineTo(cx + s * R * .35, cy - R * .9); g.fill(); });
+    if (c.ears === 'bunny') [-1, 1].forEach(s => { g.fillStyle = c.skin; g.beginPath(); g.ellipse(cx + s * R * .42, cy - R * 1.65, R * .22, R * .75, s * .12, 0, 6.3); g.fill(); g.fillStyle = '#ffc2d1'; g.beginPath(); g.ellipse(cx + s * R * .42, cy - R * 1.6, R * .1, R * .55, s * .12, 0, 6.3); g.fill(); });
+    if (c.ears === 'panda') [-1, 1].forEach(s => { g.fillStyle = '#222'; g.beginPath(); g.arc(cx + s * R * .8, cy - R * .82, R * .3, 0, 6.3); g.fill(); });
+    if (c.hairStyle === 'long') { g.fillStyle = c.hair; g.beginPath(); g.ellipse(cx, cy + R * .35, R * 1.12, R * 1.45, 0, 0, 6.3); g.fill(); }
+    if (c.hairStyle === 'twin') [-1, 1].forEach(s => { g.fillStyle = c.hair; g.beginPath(); g.ellipse(cx + s * R * 1.1, cy + R * .7, R * .28, R * .95, s * .15, 0, 6.3); g.fill(); });
+    g.fillStyle = c.skin; g.beginPath();                                                                                       // head
+    if (c.shape === 'box') { const x = cx - R, y = cy - R * 1.05, w2 = R * 2, h2 = R * 2.1; if (g.roundRect) g.roundRect(x, y, w2, h2, R * .3); else g.rect(x, y, w2, h2); } else g.ellipse(cx, cy, R, R2 * 1.08, 0, 0, 6.3);
+    g.fill();
+    if (c.hair && c.hairStyle) { g.fillStyle = c.hair; g.beginPath(); g.ellipse(cx, cy - R * .62, R * 1.02, R * .55, 0, Math.PI, 0); g.fill(); }  // hair on top
+    if (c.hairStyle === 'spiky') { g.fillStyle = c.hair; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(cx + i * R * .36 - R * .2, cy - R * .9); g.lineTo(cx + i * R * .36, cy - R * (1.55 - Math.abs(i) * .12)); g.lineTo(cx + i * R * .36 + R * .2, cy - R * .9); g.fill(); } }
+    if (c.antenna) { g.strokeStyle = '#78909c'; g.lineWidth = R * .06; g.beginPath(); g.moveTo(cx, cy - R * 1.05); g.lineTo(cx, cy - R * 1.5); g.stroke(); g.fillStyle = '#ff5252'; g.beginPath(); g.arc(cx, cy - R * 1.55, R * .1, 0, 6.3); g.fill(); }
+    [-1, 1].forEach(s => {                                                                                                     // eyes
       const ex = cx + s * R * .4;
-      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ex, ey, R * .2, blink ? R * .02 : R * .22, 0, 0, 6.3); g.fill();
-      if (!blink) { g.fillStyle = '#222'; g.beginPath(); g.arc(ex, ey + R * .02, R * .1, 0, 6.3); g.fill(); }
-      g.strokeStyle = hair; g.lineWidth = R * .06; g.beginPath(); g.moveTo(ex - R * .22, ey - R * .32); g.lineTo(ex + R * .22, ey - R * .34); g.stroke();
-      g.fillStyle = 'rgba(255,120,140,.35)'; g.beginPath(); g.ellipse(ex, cy + R * .32, R * .16, R * .1, 0, 0, 6.3); g.fill();
+      if (c.eyes === 'anime') { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ex, ey, R * .22, blink ? R * .02 : R * .28, 0, 0, 6.3); g.fill(); if (!blink) { g.fillStyle = c.iris; g.beginPath(); g.ellipse(ex, ey + R * .03, R * .15, R * .23, 0, 0, 6.3); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.ellipse(ex, ey + R * .03, R * .07, R * .13, 0, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - R * .05, ey - R * .08, R * .05, 0, 6.3); g.arc(ex + R * .06, ey + R * .1, R * .025, 0, 6.3); g.fill(); } g.strokeStyle = '#222'; g.lineWidth = R * .05; g.beginPath(); g.moveTo(ex - R * .24, ey - R * .02); g.quadraticCurveTo(ex, ey - R * .34, ex + R * .24, ey - R * .02); g.stroke(); }
+      else if (c.eyes === 'panda') { g.fillStyle = '#222'; g.beginPath(); g.ellipse(ex, ey, R * .17, blink ? R * .02 : R * .24, s * .4, 0, 6.3); g.fill(); if (!blink) { g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey - R * .04, R * .05, 0, 6.3); g.fill(); } }
+      else if (c.eyes === 'robot') { g.fillStyle = '#00e5ff'; g.fillRect(ex - R * .16, ey - (blink ? R * .01 : R * .1), R * .32, blink ? R * .02 : R * .2); }
+      else if (c.eyes === 'alien') { g.fillStyle = '#111'; g.beginPath(); g.ellipse(ex, ey, R * .22, blink ? R * .02 : R * .3, s * -.35, 0, 6.3); g.fill(); if (!blink) { g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - s * R * .06, ey - R * .08, R * .05, 0, 6.3); g.fill(); } }
+      else { g.fillStyle = '#222'; g.beginPath(); g.ellipse(ex, ey, R * .09, blink ? R * .015 : R * .11, 0, 0, 6.3); g.fill(); }
+      if (c.blush) { g.fillStyle = 'rgba(255,120,140,.4)'; g.beginPath(); g.ellipse(ex, cy + R * .32, R * .16, R * .1, 0, 0, 6.3); g.fill(); }
     });
-    g.fillStyle = '#7a2230'; g.beginPath(); g.ellipse(cx, cy + R * .55, R * .26, R * (.04 + lv * .45), 0, 0, 6.3); g.fill();   // the mouth opens with your voice
+    if (c.nose) { g.fillStyle = c.nose; g.beginPath(); g.ellipse(cx, cy + R * .22, R * .08, R * .06, 0, 0, 6.3); g.fill(); }
+    if (c.whiskers) { g.strokeStyle = '#6d4c41'; g.lineWidth = R * .02; [-1, 1].forEach(s => [-.08, .02, .12].forEach(o => { g.beginPath(); g.moveTo(cx + s * R * .25, cy + R * (.3 + o)); g.lineTo(cx + s * R * .8, cy + R * (.26 + o * 2)); g.stroke(); })); }
+    g.fillStyle = c.mouth || '#7a2230'; g.beginPath(); g.ellipse(cx, cy + R * .55, R * .26, R * (.04 + lv * .45), 0, 0, 6.3); g.fill();   // the mouth opens with your voice
     return { x: cx - R, y: cy - R * 1.08, w: R * 2, h: R * 2.16 };
   }
   function drawFilter(g, f, t) {
@@ -221,7 +280,7 @@
     else if (fx.filter === 'ears') { g.fillStyle = '#ff9ecb'; [-1, 1].forEach(s => { g.beginPath(); g.moveTo(cx + s * f.w * .42, f.y + f.h * .12); g.lineTo(cx + s * f.w * .2, f.y - f.h * .28); g.lineTo(cx + s * f.w * .02, f.y + f.h * .02); g.closePath(); g.fill(); }); }
   }
   function drawTag(g, W, H) {   // always visible to viewers: they know when an effect is on
-    const parts = []; if (fx.avatar) parts.push('🎭 Avatar'); if (fx.filter !== 'none') parts.push('✨ Filter'); if (fx.voice !== 'normal') parts.push('🎙️ Voice effect');
+    const parts = []; if (fx.avatar) parts.push('🎭 Character'); if (fx.filter !== 'none') parts.push('✨ Filter'); if (fx.voice !== 'normal') parts.push('🎙️ Voice effect');
     if (!parts.length) return;
     const s = W / 720, txt = parts.join('  ·  '); g.font = 'bold ' + Math.round(24 * s) + 'px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
     const w = g.measureText(txt).width + 24 * s, h = 40 * s, x = 14 * s, y = H - h - 14 * s;
@@ -235,11 +294,12 @@
       items.forEach(([label, val]) => { const b = document.createElement('button'); b.className = 'lv-chip'; b.textContent = label; b.dataset.k = key; b.dataset.v = String(val); b.onclick = () => { fx[key] = val; paintFx(); applyOut(); }; row.appendChild(b); });
       d.appendChild(row); p.appendChild(d);
     };
-    sec('Face', 'avatar', [['📷 Me', false], ['🧑‍🎤 Cartoon avatar', true]]);
+    sec('Character (instead of your face)', 'avatar', [['📷 Me', false], ['🧑‍🎤 My style', 'style'], ['🌸 Anime girl', 'animegirl'], ['⚡ Anime boy', 'animeboy'], ['🐱 Cat', 'cat'], ['🐰 Bunny', 'bunny'], ['🐼 Panda', 'panda'], ['🤖 Robot', 'robot'], ['👽 Alien', 'alien']]);
     sec('Face filter', 'filter', [['None', 'none'], ['👑 Crown', 'crown'], ['🕶️ Shades', 'shades'], ['🎩 Hat', 'hat'], ['🐱 Ears', 'ears'], ['💖 Hearts', 'hearts']]);
     sec('Voice', 'voice', [['Normal', 'normal'], ['🐿️ Chipmunk', 'chipmunk'], ['🐻 Deep', 'deep']]);
     const n = document.createElement('div'); n.className = 'lv-fxnote'; n.textContent = 'Viewers always see a tag on the picture while an effect is on.'; p.appendChild(n);
     $('lv-fx').onclick = () => { p.style.display = p.style.display === 'block' ? 'none' : 'block'; };
+    $('lv-stage').addEventListener('pointerdown', e => { if (p.style.display === 'block' && !p.contains(e.target) && e.target.id !== 'lv-fx') p.style.display = 'none'; });   // touch the picture and the effects menu tucks away
   })();
   function cleanup() {
     stopFx(); outStream = null; $('lv-fxpanel').style.display = 'none'; $('lv-fx').style.display = 'none';
@@ -280,7 +340,7 @@
     const nt = ns.getVideoTracks()[0]; unzoom(nt);
     if (old) stream.removeTrack(old);
     stream.addTrack(nt); facing = next;
-    if (camVideo) { camVideo.srcObject = null; camVideo.srcObject = stream; camVideo.play().catch(() => {}); }
+    if (camVideo) { camVideo.srcObject = null; camVideo.srcObject = new MediaStream(stream.getVideoTracks()); camVideo.play().catch(() => {}); }
     applyOut();   // sends the new camera to everyone (through the effects if they are on)
   }
   $('lv-flip').onclick = flipCamera;
@@ -297,15 +357,7 @@
     const title = $('lv-name').value;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Your browser cannot use the camera here.'); return; }
     try { stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: 'user' }, camSize()), audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch (e) {
-      const reasons = {
-        NotAllowedError: 'Camera or microphone is blocked. Allow both in your browser and Windows settings.',
-        NotFoundError: 'No camera or microphone was found on this device.',
-        NotReadableError: 'The camera or microphone could not start. Close other apps using it.'
-      };
-      alert(reasons[e.name] || 'Could not start the camera: ' + e.name);
-      return;
-    }
+    catch (e) { alert('Please allow the camera and microphone to go live.'); return; }
     role = 'host'; unzoom(stream.getVideoTracks()[0]);
     socket().emit('live:start', { title }, r => {
       if (!r || !r.ok) { cleanup(); alert('Could not start the live.'); return; }
