@@ -3785,7 +3785,7 @@ async function camUseAsProfilePhoto() {
     if (handleAuthFailure(res.status)) return;
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Could not save photo');
-    if (data.profilePicture) currentUser.profilePicture = data.profilePicture;
+    if (data.profilePicture) { currentUser.profilePicture = data.profilePicture; localStorage.setItem('user', JSON.stringify(currentUser)); }
     msg.textContent = '✅ Profile photo updated!';
     setTimeout(() => { closeCamera(); showTab('profile'); }, 900);
   } catch (err) {
@@ -3892,7 +3892,23 @@ window.onload = function() {
   }
 
   if (token && currentUser) {
-    showApp();
+    // The copy of your profile saved on this phone can be out of date (for example if you added your photo another way),
+    // which sent you back to "Complete Your Profile". So ask the server for the real profile before deciding.
+    let shown = false;
+    const go = () => { if (!shown) { shown = true; showApp(); } };
+    const timer = setTimeout(go, 4000);   // a sleeping server must not keep you waiting
+    fetch(API_URL + '/profile/me', { headers: { 'Authorization': 'Bearer ' + token } })
+      .then(async res => {
+        if (res.status === 401) { clearTimeout(timer); shown = true; handleAuthFailure(401); return; }
+        if (!res.ok) return;
+        const d = await res.json();
+        currentUser = { ...currentUser, ...d, id: currentUser.id || d._id };
+        localStorage.setItem('user', JSON.stringify(currentUser));
+        const setupOpen = document.getElementById('profile-setup').style.display === 'block';
+        if (shown && setupOpen && currentUser.profilePicture) showApp();   // the answer came late: leave the setup page
+      })
+      .catch(() => {})
+      .then(() => { clearTimeout(timer); go(); });
   } else {
     document.getElementById('auth-section').style.display = 'block';
   }
